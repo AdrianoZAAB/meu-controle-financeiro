@@ -166,8 +166,31 @@
   .barra-busca input,.barra-busca select{flex:1;min-width:130px;}
   .btn-exportar{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);cursor:pointer;font-weight:600;font-size:.8rem;white-space:nowrap;}
   .btn-exportar:hover{border-color:var(--accent);color:var(--accent);}
+  /* Relatórios: gráficos + metas */
+  .legenda{display:flex;gap:18px;margin-bottom:14px;font-size:.8rem;color:var(--ink-2);}
+  .lg-item{display:flex;align-items:center;gap:6px;}
+  .lg-dot{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  .chart-cols{display:flex;align-items:flex-end;justify-content:space-around;gap:6px;padding-top:6px;}
+  .col-grupo{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;}
+  .cols{display:flex;align-items:flex-end;gap:4px;height:150px;}
+  .col{width:16px;border-radius:5px 5px 0 0;min-height:3px;transition:height .3s;}
+  .col.rec{background:var(--pos);} .col.desp{background:var(--neg);}
+  .col-label{font-size:.7rem;color:var(--ink-3);font-weight:600;}
+  .donut-wrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap;}
+  .donut-legenda{flex:1;min-width:190px;display:flex;flex-direction:column;gap:9px;}
+  .dl-item{display:flex;align-items:center;gap:8px;font-size:.85rem;}
+  .dl-sw{width:12px;height:12px;border-radius:4px;flex-shrink:0;}
+  .dl-nome{flex:1;color:var(--ink-2);}
+  .dl-val{font-weight:600;font-variant-numeric:tabular-nums;}
+  .form-meta{grid-template-columns:2fr 1fr auto;}
+  .meta-item{margin-bottom:16px;}
+  .meta-cab{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.88rem;margin-bottom:7px;}
+  .meta-barra{background:var(--surface-3);border-radius:999px;height:12px;overflow:hidden;}
+  .meta-fill{height:100%;border-radius:999px;transition:width .3s;}
+  .meta-del{background:transparent;border:none;color:var(--ink-3);cursor:pointer;font-size:.95rem;padding:2px 6px;border-radius:6px;}
+  .meta-del:hover{color:var(--neg);background:var(--neg-bg);}
   @media(max-width:860px){
-    .form-dia,.form-conta,.form-fixa{grid-template-columns:1fr 1fr;}
+    .form-dia,.form-conta,.form-fixa,.form-meta{grid-template-columns:1fr 1fr;}
     button.add{grid-column:1/-1;}
   }
   @media(max-width:720px){
@@ -216,6 +239,7 @@
     <div class="aba" data-sec="fixas">📌 Contas fixas</div>
     <div class="aba" data-sec="parceladas">📅 Parceladas</div>
     <div class="aba" data-sec="dia">🛒 Dia a dia</div>
+    <div class="aba" data-sec="relatorios">📈 Relatórios</div>
   </div>
 
   <!-- RESUMO -->
@@ -324,6 +348,34 @@
       <div class="vazio" id="diaVazio">Nenhum lançamento ainda. 👆</div>
     </div>
   </section>
+
+  <!-- RELATÓRIOS -->
+  <section id="relatorios">
+    <div class="painel">
+      <h2>📈 Evolução (últimos 6 meses)</h2>
+      <div class="legenda">
+        <span class="lg-item"><span class="lg-dot" style="background:var(--pos)"></span>Receitas</span>
+        <span class="lg-item"><span class="lg-dot" style="background:var(--neg)"></span>Despesas</span>
+      </div>
+      <div id="graficoEvolucao"></div>
+    </div>
+    <div class="painel">
+      <h2>🍩 Despesas por categoria <span class="prog" style="font-weight:500;">(mês atual)</span></h2>
+      <div id="graficoDonut" class="donut-wrap"></div>
+      <div class="vazio" id="donutVazio">Sem despesas neste mês ainda.</div>
+    </div>
+    <div class="painel">
+      <h2>🎯 Metas / Orçamento por categoria</h2>
+      <form id="formMeta" class="form-meta">
+        <div class="campo"><label>Categoria</label><input id="mt-categoria" placeholder="Ex: Alimentação" list="cats" required /></div>
+        <div class="campo"><label>Limite por mês (R$)</label><input id="mt-limite" type="number" step="0.01" min="0.01" placeholder="0,00" required /></div>
+        <button type="submit" class="add">Definir</button>
+      </form>
+      <div class="dica">Defina o quanto quer gastar no máximo por categoria. O app mostra quanto você já gastou no mês e destaca quando está perto ou passou.</div>
+      <div id="listaMetas" style="margin-top:14px;"></div>
+      <div class="vazio" id="metasVazio">Nenhuma meta definida ainda. 👆</div>
+    </div>
+  </section>
 </main>
 
 <datalist id="cats">
@@ -360,6 +412,7 @@
     if(!Array.isArray(dados.lancamentos)) dados.lancamentos=[];
     if(!Array.isArray(dados.contas)) dados.contas=[];
     if(!Array.isArray(dados.fixas)) dados.fixas=[];
+    if(!Array.isArray(dados.metas)) dados.metas=[];
     dados.fixas.forEach(f=>{
       if(!f.pagamentos||typeof f.pagamentos!=='object') f.pagamentos={};
       if(!f.desde){ const ms=Object.keys(f.pagamentos).sort(); f.desde = ms.length?ms[0]:mesDe(hojeISO()); }
@@ -700,7 +753,65 @@
   document.getElementById('buscaDia').oninput=renderDia;
   document.getElementById('buscaTipo').onchange=renderDia;
 
-  function atualizarTudo(){ atualizarFiltroMeses(); renderResumo(); renderFixas(); renderContas(); renderDia(); }
+  // ===== Relatórios: evolução, donut de categorias, metas =====
+  function totaisDoMes(mes){
+    let rec=0, desp=0; const porCat={};
+    dados.lancamentos.forEach(l=>{ if(mesDe(l.data)===mes){ if(l.tipo==='receita') rec+=l.valor; else { desp+=l.valor; porCat[l.categoria]=(porCat[l.categoria]||0)+l.valor; } } });
+    dados.contas.forEach(c=>c.parcelas.forEach(p=>{ if(p.pago){ const m=maxMes(mesDe(p.vencimento),mesDe(p.pagoEm||p.vencimento)); if(m===mes){ desp+=p.valor; porCat[c.categoria]=(porCat[c.categoria]||0)+p.valor; } } }));
+    dados.fixas.forEach(f=>Object.entries(f.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes){ const v=(pg&&pg.valor!=null)?pg.valor:f.valor; desp+=v; porCat[f.categoria]=(porCat[f.categoria]||0)+v; } }));
+    return {rec, desp, porCat};
+  }
+  function ultimosMeses(n){ let [a,m]=mesDe(hojeISO()).split('-').map(Number); const arr=[]; for(let i=0;i<n;i++){ arr.unshift(a+'-'+String(m).padStart(2,'0')); m--; if(m<1){m=12;a--;} } return arr; }
+  function renderRelatorios(){
+    const meses=ultimosMeses(6);
+    const tots=meses.map(m=>{ const t=totaisDoMes(m); return {m, rec:t.rec, desp:t.desp}; });
+    const max=Math.max(1, ...tots.map(t=>Math.max(t.rec,t.desp)));
+    document.getElementById('graficoEvolucao').innerHTML='<div class="chart-cols">'+tots.map(t=>{
+      const hr=(t.rec/max*100).toFixed(1), hd=(t.desp/max*100).toFixed(1);
+      return `<div class="col-grupo"><div class="cols"><div class="col rec" style="height:${hr}%" title="Receitas: ${brl(t.rec)}"></div><div class="col desp" style="height:${hd}%" title="Despesas: ${brl(t.desp)}"></div></div><div class="col-label">${nomeMes(t.m)}</div></div>`;
+    }).join('')+'</div>';
+
+    const mesAtual=mesDe(hojeISO());
+    const porCat=totaisDoMes(mesAtual).porCat;
+    let entries=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
+    const donutEl=document.getElementById('graficoDonut'), donutVazio=document.getElementById('donutVazio');
+    if(!entries.length){ donutEl.innerHTML=''; donutVazio.style.display='block'; }
+    else {
+      donutVazio.style.display='none';
+      if(entries.length>7){ const top=entries.slice(0,6); const outros=entries.slice(6).reduce((s,e)=>s+e[1],0); top.push(['Outros',outros]); entries=top; }
+      const cores=['#0f9d6b','#3b82f6','#f59e0b','#8b5cf6','#ec4899','#14b8a6','#e0475a'];
+      const total=entries.reduce((s,e)=>s+e[1],0);
+      const r=54, c=2*Math.PI*r; let off=0;
+      const segs=entries.map((e,i)=>{ const dash=e[1]/total*c; const s=`<circle cx="70" cy="70" r="${r}" fill="none" stroke="${cores[i%cores.length]}" stroke-width="22" stroke-dasharray="${dash.toFixed(2)} ${(c-dash).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)"/>`; off+=dash; return s; }).join('');
+      const svg=`<svg width="140" height="140" viewBox="0 0 140 140" style="flex-shrink:0">${segs}<text x="70" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2436">${brl(total)}</text></svg>`;
+      const leg='<div class="donut-legenda">'+entries.map((e,i)=>`<div class="dl-item"><span class="dl-sw" style="background:${cores[i%cores.length]}"></span><span class="dl-nome">${e[0]}</span><span class="dl-val">${brl(e[1])} · ${(e[1]/total*100).toFixed(0)}%</span></div>`).join('')+'</div>';
+      donutEl.innerHTML=svg+leg;
+    }
+
+    const cat=porCat;
+    const wrap=document.getElementById('listaMetas'), vazio=document.getElementById('metasVazio');
+    vazio.style.display=dados.metas.length?'none':'block';
+    wrap.innerHTML=dados.metas.map(mt=>{
+      const gasto=cat[mt.categoria]||0;
+      const pct=mt.limite>0?(gasto/mt.limite*100):0;
+      const cor= pct>100?'var(--neg)':(pct>=80?'var(--warn)':'var(--pos)');
+      const larg=Math.min(100,pct);
+      const aviso= pct>100?' ⚠️ estourou':(pct>=80?' ⚠️ quase no limite':'');
+      return `<div class="meta-item"><div class="meta-cab"><span><strong>${mt.categoria}</strong> — ${brl(gasto)} de ${brl(mt.limite)} <span class="prog">(${pct.toFixed(0)}%${aviso})</span></span><button class="meta-del" data-meta="${String(mt.categoria).replace(/"/g,'&quot;')}" title="Remover meta">✕</button></div><div class="meta-barra"><div class="meta-fill" style="width:${larg}%;background:${cor}"></div></div></div>`;
+    }).join('');
+    wrap.querySelectorAll('[data-meta]').forEach(b=>{ b.onclick=()=>{ dados.metas=dados.metas.filter(m=>m.categoria!==b.dataset.meta); salvar(); atualizarTudo(); }; });
+  }
+  document.getElementById('formMeta').onsubmit=(e)=>{
+    e.preventDefault();
+    const c=document.getElementById('mt-categoria').value.trim();
+    const lim=parseFloat(document.getElementById('mt-limite').value);
+    if(!c||!(lim>0)) return;
+    const ex=dados.metas.find(m=>m.categoria.toLowerCase()===c.toLowerCase());
+    if(ex) ex.limite=lim; else dados.metas.push({categoria:c, limite:lim});
+    salvar(); e.target.reset(); atualizarTudo();
+  };
+
+  function atualizarTudo(){ atualizarFiltroMeses(); renderResumo(); renderFixas(); renderContas(); renderDia(); renderRelatorios(); }
 
   // ===== Formulários =====
   document.getElementById('formDia').onsubmit=(e)=>{
