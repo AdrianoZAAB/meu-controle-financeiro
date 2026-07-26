@@ -151,6 +151,21 @@
 
   .aviso-local{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn);padding:10px 14px;border-radius:12px;font-size:.82rem;margin-bottom:16px;text-align:center;}
 
+  /* Editar / modal / busca / exportar */
+  .ed-btn{background:transparent;color:var(--ink-3);border:none;cursor:pointer;font-size:.95rem;line-height:1;padding:4px 6px;border-radius:6px;}
+  .ed-btn:hover{color:var(--accent);background:var(--accent-soft);}
+  .ed-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;width:100%;max-width:420px;box-shadow:var(--shadow);}
+  .ed-box h2{margin:0 0 16px;font-size:1.1rem;}
+  .ed-field{margin-bottom:12px;display:flex;flex-direction:column;gap:5px;}
+  .ed-field label{font-size:.72rem;color:var(--ink-3);font-weight:600;}
+  .ed-field input,.ed-field select{width:100%;}
+  .ed-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;}
+  .ed-acoes button{padding:10px 16px;border-radius:10px;border:none;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-weight:700;cursor:pointer;font-size:.9rem;}
+  .ed-acoes button.sec{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .barra-busca{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;}
+  .barra-busca input,.barra-busca select{flex:1;min-width:130px;}
+  .btn-exportar{padding:8px 12px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);cursor:pointer;font-weight:600;font-size:.8rem;white-space:nowrap;}
+  .btn-exportar:hover{border-color:var(--accent);color:var(--accent);}
   @media(max-width:860px){
     .form-dia,.form-conta,.form-fixa{grid-template-columns:1fr 1fr;}
     button.add{grid-column:1/-1;}
@@ -297,7 +312,11 @@
       <div class="campo" style="max-width:200px;margin-top:10px;"><label>Data (opcional, padrão hoje)</label><input id="d-data" type="date" /></div>
     </div>
     <div class="painel">
-      <h2>Lançamentos</h2>
+      <h2 style="justify-content:space-between"><span>Lançamentos</span><button class="btn-exportar" id="btnExportar">⬇ Exportar CSV</button></h2>
+      <div class="barra-busca">
+        <input id="buscaDia" placeholder="🔎 Buscar por descrição ou categoria..." />
+        <select id="buscaTipo"><option value="">Todos os tipos</option><option value="despesa">Só despesas</option><option value="receita">Só receitas</option></select>
+      </div>
       <table>
         <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th style="text-align:right">Valor</th><th></th></tr></thead>
         <tbody id="listaDia"></tbody>
@@ -312,6 +331,17 @@
   <option>Lazer</option><option>Saúde</option><option>Educação</option>
   <option>Cartão</option><option>Salário</option><option>Contas fixas</option><option>Outros</option>
 </datalist>
+
+<div class="overlay" id="edOverlay" style="display:none">
+  <div class="ed-box">
+    <h2 id="edTitulo">Editar</h2>
+    <div id="edCampos"></div>
+    <div class="ed-acoes">
+      <button id="edCancelar" class="sec">Cancelar</button>
+      <button id="edSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -544,7 +574,7 @@
       return `<div class="conta-box"><div class="conta-cab">
         <strong>${f.descricao}</strong>
         <span class="prog">${f.categoria} · vence dia ${f.dia} · ${brl(valorMostrar)}</span>
-        <button class="excluir" data-fx-del="${f.id}" title="Excluir conta fixa">✕</button></div>
+        <span style="white-space:nowrap"><button class="ed-btn" data-ed-fx="${f.id}" title="Editar">✎</button><button class="excluir" data-fx-del="${f.id}" title="Excluir conta fixa">✕</button></span></div>
         <table><tbody><tr>
           <td>Este mês (${nomeMes(mesAtual)})</td>
           <td>${fmtData(venc)}</td>
@@ -569,6 +599,9 @@
     wrap.querySelectorAll('[data-fx-del]').forEach(b=>{
       b.onclick=()=>{ dados.fixas=dados.fixas.filter(f=>f.id!==Number(b.dataset.fxDel)); salvar(); atualizarTudo(); };
     });
+    wrap.querySelectorAll('[data-ed-fx]').forEach(b=>{
+      b.onclick=()=>{ const o=dados.fixas.find(f=>f.id===Number(b.dataset.edFx)); if(o) abrirEd('fixa',o); };
+    });
   }
 
   // ===== Parceladas =====
@@ -584,29 +617,88 @@
         if(p.pago){status='Paga';cls='pago';} else if(diasEntre(hoje,p.vencimento)<0){status='Vencida';cls='vencida';} else {status='Pendente';cls='pendente';}
         const rotulo=total>1?`Parcela ${p.n}/${total}`:'Pagamento único';
         const acao=p.pago?`<button class="btn-mini" data-conta="${c.id}" data-parc="${p.n}" data-acao="desmarcar">Desfazer</button>`:`<button class="btn-mini pagar" data-conta="${c.id}" data-parc="${p.n}" data-acao="pagar">Marcar paga</button>`;
-        return `<tr><td>${rotulo}</td><td>${fmtData(p.vencimento)}</td><td><span class="tag ${cls}">${status}</span></td><td style="text-align:right" class="num">${brl(p.valor)}</td><td style="text-align:right">${acao}</td></tr>`;
+        return `<tr><td>${rotulo}</td><td>${fmtData(p.vencimento)}</td><td><span class="tag ${cls}">${status}</span></td><td style="text-align:right" class="num">${brl(p.valor)}</td><td style="text-align:right;white-space:nowrap">${acao} <button class="ed-btn" data-ed-parc="${c.id}_${p.n}" title="Editar parcela">✎</button></td></tr>`;
       }).join('');
-      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></div><table><tbody>${linhas}</tbody></table></div>`;
+      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div><table><tbody>${linhas}</tbody></table></div>`;
     }).join('');
     wrap.querySelectorAll('[data-acao]').forEach(b=>{
       b.onclick=()=>{ const c=dados.contas.find(x=>x.id===Number(b.dataset.conta)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(b.dataset.parc)); if(!p) return;
         if(b.dataset.acao==='pagar'){ p.pago=true; p.pagoEm=hojeISO(); } else { p.pago=false; p.pagoEm=null; } salvar(); atualizarTudo(); };
     });
     wrap.querySelectorAll('[data-conta-del]').forEach(b=>{ b.onclick=()=>{ dados.contas=dados.contas.filter(c=>c.id!==Number(b.dataset.contaDel)); salvar(); atualizarTudo(); }; });
+    wrap.querySelectorAll('[data-ed-conta]').forEach(b=>{ b.onclick=()=>{ const o=dados.contas.find(c=>c.id===Number(b.dataset.edConta)); if(o) abrirEd('conta',o); }; });
+    wrap.querySelectorAll('[data-ed-parc]').forEach(b=>{ b.onclick=()=>{ const [cid,pn]=b.dataset.edParc.split('_'); const c=dados.contas.find(x=>x.id===Number(cid)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(pn)); if(p) abrirEd('parcela',p); }; });
   }
 
   // ===== Dia a dia =====
   function renderDia(){
     const tb=document.getElementById('listaDia'), vazio=document.getElementById('diaVazio');
-    const arr=[...dados.lancamentos].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id);
+    const termo=(document.getElementById('buscaDia')?.value||'').toLowerCase().trim();
+    const ftipo=document.getElementById('buscaTipo')?.value||'';
+    let arr=[...dados.lancamentos].sort((a,b)=>b.data.localeCompare(a.data)||b.id-a.id);
+    if(termo) arr=arr.filter(l=>((l.descricao||'')+' '+(l.categoria||'')).toLowerCase().includes(termo));
+    if(ftipo) arr=arr.filter(l=>l.tipo===ftipo);
     tb.innerHTML=''; vazio.style.display=arr.length?'none':'block';
+    if(!arr.length && (termo||ftipo)) vazio.textContent='Nenhum lançamento encontrado para essa busca.';
+    else vazio.textContent='Nenhum lançamento ainda. 👆';
     for(const l of arr){ const sinal=l.tipo==='receita'?'+':'−'; const cor=l.tipo==='receita'?'verde':'vermelho';
       const tr=document.createElement('tr');
-      tr.innerHTML=`<td>${fmtData(l.data)}</td><td>${l.descricao}</td><td>${l.categoria}</td><td><span class="tag ${l.tipo}">${l.tipo}</span></td><td style="text-align:right" class="${cor} num">${sinal} ${brl(l.valor)}</td><td style="text-align:right"><button class="excluir" data-id="${l.id}" title="Excluir">✕</button></td>`;
+      tr.innerHTML=`<td>${fmtData(l.data)}</td><td>${l.descricao}</td><td>${l.categoria}</td><td><span class="tag ${l.tipo}">${l.tipo}</span></td><td style="text-align:right" class="${cor} num">${sinal} ${brl(l.valor)}</td><td style="text-align:right;white-space:nowrap"><button class="ed-btn" data-ed-lanc="${l.id}" title="Editar">✎</button><button class="excluir" data-id="${l.id}" title="Excluir">✕</button></td>`;
       tb.appendChild(tr);
     }
     tb.querySelectorAll('.excluir').forEach(b=>{ b.onclick=()=>{ dados.lancamentos=dados.lancamentos.filter(l=>l.id!==Number(b.dataset.id)); salvar(); atualizarTudo(); }; });
+    tb.querySelectorAll('[data-ed-lanc]').forEach(b=>{ b.onclick=()=>{ const o=dados.lancamentos.find(l=>l.id===Number(b.dataset.edLanc)); if(o) abrirEd('lanc',o); }; });
   }
+
+  // ===== Edição (modal) =====
+  const EDSPECS={
+    lanc:[{k:'descricao',label:'Descrição',type:'text'},{k:'valor',label:'Valor (R$)',type:'number'},{k:'tipo',label:'Tipo',type:'select',opts:['despesa','receita']},{k:'categoria',label:'Categoria',type:'text',list:'cats'},{k:'data',label:'Data',type:'date'}],
+    fixa:[{k:'descricao',label:'Descrição',type:'text'},{k:'valor',label:'Valor médio (R$)',type:'number'},{k:'categoria',label:'Categoria',type:'text',list:'cats'},{k:'dia',label:'Dia do vencimento',type:'number'}],
+    conta:[{k:'descricao',label:'Descrição',type:'text'},{k:'categoria',label:'Categoria',type:'text',list:'cats'}],
+    parcela:[{k:'valor',label:'Valor da parcela (R$)',type:'number'},{k:'vencimento',label:'Vencimento',type:'date'}]
+  };
+  let edObj=null, edSpec=null;
+  function abrirEd(tipo,obj){
+    edObj=obj; edSpec=EDSPECS[tipo];
+    document.getElementById('edCampos').innerHTML=edSpec.map(f=>{
+      const val=obj[f.k]!=null?obj[f.k]:'';
+      if(f.type==='select') return `<div class="ed-field"><label>${f.label}</label><select id="ed-f-${f.k}">${f.opts.map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}</select></div>`;
+      const list=f.list?` list="${f.list}"`:''; const step=f.type==='number'?' step="0.01"':'';
+      return `<div class="ed-field"><label>${f.label}</label><input id="ed-f-${f.k}" type="${f.type}"${list}${step} value="${String(val).replace(/"/g,'&quot;')}" /></div>`;
+    }).join('');
+    document.getElementById('edOverlay').style.display='flex';
+  }
+  function fecharEd(){ document.getElementById('edOverlay').style.display='none'; edObj=null; edSpec=null; }
+  document.getElementById('edCancelar').onclick=fecharEd;
+  document.getElementById('edOverlay').onclick=(e)=>{ if(e.target.id==='edOverlay') fecharEd(); };
+  document.getElementById('edSalvar').onclick=()=>{
+    if(!edObj||!edSpec){ fecharEd(); return; }
+    for(const f of edSpec){
+      const el=document.getElementById('ed-f-'+f.k); if(!el) continue;
+      let v=el.value;
+      if(f.type==='number'){ v=parseFloat(String(v).replace(',','.')); if(isNaN(v)||v<=0) continue; if(f.k==='dia') v=Math.min(31,Math.max(1,Math.round(v))); }
+      else if(f.k==='descricao'){ v=String(v).trim(); if(!v) continue; }
+      edObj[f.k]=v;
+    }
+    salvar(); fecharEd(); atualizarTudo();
+  };
+
+  // ===== Busca + Exportar CSV =====
+  const brlNum=(n)=>(Number(n)||0).toFixed(2).replace('.',',');
+  function exportarCSV(){
+    const linhas=[['Tipo','Data','Descrição','Categoria','Valor (R$)','Situação']];
+    dados.lancamentos.forEach(l=>linhas.push(['Dia a dia',l.data,l.descricao,l.categoria,brlNum(l.valor),l.tipo]));
+    dados.fixas.forEach(f=>Object.entries(f.pagamentos||{}).forEach(([mes,pg])=>linhas.push(['Fixa',(pg&&pg.data)||mes,f.descricao,f.categoria,brlNum(pg&&pg.valor!=null?pg.valor:f.valor),'paga ('+nomeMes(mes)+')'])));
+    dados.contas.forEach(c=>c.parcelas.forEach(p=>linhas.push(['Parcela',p.vencimento,c.descricao+(c.parcelas.length>1?' ('+p.n+'/'+c.parcelas.length+')':''),c.categoria,brlNum(p.valor),p.pago?'paga':'pendente'])));
+    const csv=linhas.map(r=>r.map(campo=>{const s=String(campo==null?'':campo);return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(';')).join('\n');
+    const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='controle-financeiro.csv'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  document.getElementById('btnExportar').onclick=exportarCSV;
+  document.getElementById('buscaDia').oninput=renderDia;
+  document.getElementById('buscaTipo').onchange=renderDia;
 
   function atualizarTudo(){ atualizarFiltroMeses(); renderResumo(); renderFixas(); renderContas(); renderDia(); }
 
