@@ -92,6 +92,14 @@
   .form-conta{grid-template-columns:2fr 1fr 1fr 1.2fr 1fr auto;}
   .form-caixinha{grid-template-columns:2fr 1fr 1.2fr auto;}
   .form-variavel{grid-template-columns:2fr 1.4fr 1fr auto;}
+  /* Extrato do mês (reconciliação) */
+  .extrato{margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface-2);}
+  .ex-linha{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line-soft);font-size:.9rem;}
+  .ex-linha:last-child{border-bottom:none;}
+  .ex-linha span:first-child{color:var(--ink-2);}
+  .ex-total{background:var(--accent-soft);font-weight:750;font-size:1.02rem;}
+  .ex-total span:first-child{color:var(--ink)!important;}
+  .ex-obs{padding:10px 16px;font-size:.78rem;color:var(--ink-3);background:var(--surface);line-height:1.5;}
   /* Gastos por categoria: valor + % */
   .barra-val small{display:block;color:var(--ink-3);font-size:.68rem;font-weight:600;}
   .campo{display:flex;flex-direction:column;gap:5px;min-width:0;}
@@ -272,20 +280,17 @@
     <div class="painel">
       <h2>💳 Contas a acompanhar <span class="prog" style="font-weight:500;margin-left:2px;">(mês atual)</span></h2>
       <div class="cards3">
-        <div class="mini m-pos"><small>Já paguei</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
-        <div class="mini m-warn"><small>Ainda a pagar</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
-        <div class="mini m-neg"><small>Atrasadas</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
+        <div class="mini m-pos"><small>Contas pagas</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
+        <div class="mini m-warn"><small>Contas a vencer</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
+        <div class="mini m-neg"><small>Contas atrasadas</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
       </div>
-      <div class="prev">
-        <div>
-          <small>Total previsto do mês (o que já gastei + o que falta pagar)</small>
-          <div class="prev-v vermelho" id="p-total">R$ 0,00</div>
-          <div class="q" id="p-detalhe">pago R$ 0,00 · a vencer R$ 0,00</div>
-        </div>
-        <div class="prev-side">
-          <small>Saldo previsto do mês</small>
-          <div class="prev-v azul" id="p-saldo">R$ 0,00</div>
-        </div>
+      <div class="extrato">
+        <div class="ex-linha"><span>Recebido no mês</span><span class="verde num" id="ex-receb">R$ 0,00</span></div>
+        <div class="ex-linha"><span>− Gastos do dia a dia</span><span class="vermelho num" id="ex-dia">R$ 0,00</span></div>
+        <div class="ex-linha"><span>− Contas já pagas</span><span class="vermelho num" id="ex-pagas">R$ 0,00</span></div>
+        <div class="ex-linha"><span>− Contas a vencer (ainda este mês)</span><span class="amarelo num" id="ex-vencer">R$ 0,00</span></div>
+        <div class="ex-linha ex-total"><span>= Saldo previsto do mês</span><span class="num" id="p-saldo">R$ 0,00</span></div>
+        <div class="ex-obs">💡 Total previsto de gastos no mês: <strong id="p-total">R$ 0,00</strong> — soma do dia a dia + contas pagas + contas a vencer. As contas <em>atrasadas</em> de meses anteriores ficam de fora deste cálculo do mês.</div>
       </div>
       <div id="listaSituacao" style="margin-top:14px;"></div>
       <div class="vazio" id="situacaoVazio">Nenhuma conta a acompanhar ainda. Cadastre contas fixas, variáveis ou parceladas. 👍</div>
@@ -671,9 +676,12 @@
     const aVencer=soma(aPagar);              // ainda vai vencer no mês
     const totalPrevisto=pagoMes+aVencer;
     const saldoPrevisto=receitasMes-totalPrevisto;
+    document.getElementById('ex-receb').textContent=brl(receitasMes);
+    document.getElementById('ex-dia').textContent=brl(despDiaMes);
+    document.getElementById('ex-pagas').textContent=brl(soma(pagas));
+    document.getElementById('ex-vencer').textContent=brl(aVencer);
     document.getElementById('p-total').textContent=brl(totalPrevisto);
-    document.getElementById('p-detalhe').textContent='pago '+brl(pagoMes)+' · a vencer '+brl(aVencer);
-    const ps=document.getElementById('p-saldo'); ps.textContent=brl(saldoPrevisto); ps.className='prev-v '+(saldoPrevisto>=0?'azul':'vermelho');
+    const ps=document.getElementById('p-saldo'); ps.textContent=brl(saldoPrevisto); ps.className='num '+(saldoPrevisto>=0?'verde':'vermelho');
 
     const hoje=hojeISO();
     const wrap=document.getElementById('listaSituacao'), vazio=document.getElementById('situacaoVazio');
