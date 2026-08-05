@@ -255,25 +255,30 @@
       <select id="filtroMes"><option value="todos">Todos os meses</option></select>
     </div>
     <div class="cards">
-      <div class="card"><div class="card-ic ic-pos">↑</div><div><small>Receitas do mês</small><div class="valor verde" id="c-receitas">R$ 0,00</div></div></div>
-      <div class="card"><div class="card-ic ic-neg">↓</div><div><small>Despesas do mês</small><div class="valor vermelho" id="c-despesas">R$ 0,00</div></div></div>
-      <div class="card"><div class="card-ic ic-brand">◆</div><div><small>Saldo do mês</small><div class="valor azul" id="c-saldo">R$ 0,00</div></div></div>
+      <div class="card"><div class="card-ic ic-pos">↑</div><div><small id="lbl-receitas">Recebido no mês</small><div class="valor verde" id="c-receitas">R$ 0,00</div></div></div>
+      <div class="card"><div class="card-ic ic-neg">↓</div><div><small id="lbl-despesas">Gastei no mês</small><div class="valor vermelho" id="c-despesas">R$ 0,00</div></div></div>
+      <div class="card"><div class="card-ic ic-brand">◆</div><div><small id="lbl-saldo">Saldo do mês</small><div class="valor azul" id="c-saldo">R$ 0,00</div></div></div>
+    </div>
+    <div class="painel">
+      <h2>📂 Para onde foi o dinheiro <span class="prog" style="font-weight:500;">(por tipo)</span></h2>
+      <div id="porTipo"></div>
+      <div class="vazio" id="tipoVazio">Nada gasto neste período ainda.</div>
     </div>
     <div class="painel" id="painelCategorias">
-      <h2>🏷️ Gastos por categoria <span class="prog" style="font-weight:500;">(no período selecionado)</span></h2>
+      <h2>🏷️ Gastos por categoria <span class="prog" style="font-weight:500;">(no período)</span></h2>
       <div id="barras"></div>
       <div class="vazio" id="catVazio">Sem despesas categorizadas neste período ainda.</div>
     </div>
     <div class="painel">
-      <h2>💳 Situação das contas <span class="prog" style="font-weight:500;margin-left:2px;">(mês atual)</span></h2>
+      <h2>💳 Contas a acompanhar <span class="prog" style="font-weight:500;margin-left:2px;">(mês atual)</span></h2>
       <div class="cards3">
-        <div class="mini m-pos"><small>Já pago no mês</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
-        <div class="mini m-warn"><small>A pagar no mês</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
-        <div class="mini m-neg"><small>Atrasadas (meses ant.)</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
+        <div class="mini m-pos"><small>Já paguei</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
+        <div class="mini m-warn"><small>Ainda a pagar</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
+        <div class="mini m-neg"><small>Atrasadas</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
       </div>
       <div class="prev">
         <div>
-          <small>Total de despesas do mês (previsto)</small>
+          <small>Total previsto do mês (o que já gastei + o que falta pagar)</small>
           <div class="prev-v vermelho" id="p-total">R$ 0,00</div>
           <div class="q" id="p-detalhe">pago R$ 0,00 · a vencer R$ 0,00</div>
         </div>
@@ -283,7 +288,7 @@
         </div>
       </div>
       <div id="listaSituacao" style="margin-top:14px;"></div>
-      <div class="vazio" id="situacaoVazio">Nenhuma conta a acompanhar ainda. Cadastre contas fixas ou parceladas. 👍</div>
+      <div class="vazio" id="situacaoVazio">Nenhuma conta a acompanhar ainda. Cadastre contas fixas, variáveis ou parceladas. 👍</div>
     </div>
   </section>
 
@@ -467,6 +472,7 @@
     if(!Array.isArray(dados.metas)) dados.metas=[];
     if(!Array.isArray(dados.caixinhas)) dados.caixinhas=[];
     if(!Array.isArray(dados.variaveis)) dados.variaveis=[];
+    if(!Array.isArray(dados.categorias)) dados.categorias=[];
     dados.fixas.forEach(f=>{
       if(!f.pagamentos||typeof f.pagamentos!=='object') f.pagamentos={};
       if(!f.desde){ const ms=Object.keys(f.pagamentos).sort(); f.desde = ms.length?ms[0]:mesDe(hojeISO()); }
@@ -529,44 +535,79 @@
     set.add(mesDe(hojeISO()));
     return [...set].sort().reverse();
   }
+  let filtroInic=false;
   function atualizarFiltroMeses(){
-    const sel=document.getElementById('filtroMes'); const atual=sel.value; const meses=todosOsMeses();
+    const sel=document.getElementById('filtroMes');
+    const atual = filtroInic ? sel.value : mesDe(hojeISO());   // começa no mês atual
+    filtroInic=true;
+    const meses=todosOsMeses();
     sel.innerHTML='<option value="todos">Todos os meses</option>'+meses.map(m=>`<option value="${m}">${nomeMes(m)}</option>`).join('');
-    if([...sel.options].some(o=>o.value===atual)) sel.value=atual;
+    if([...sel.options].some(o=>o.value===atual)) sel.value=atual; else sel.value='todos';
+  }
+
+  // ===== Categorias (padrão + as que você adiciona) =====
+  const CATS_PADRAO=['Alimentação','Moradia','Transporte','Lazer','Saúde','Educação','Cartão','Salário','Contas fixas','Energia','Água','Gás','Internet','Contas variáveis','Outros'];
+  function addCategoria(c){ c=(c||'').trim(); if(!c) return; if(!Array.isArray(dados.categorias)) dados.categorias=[]; if(!CATS_PADRAO.includes(c) && !dados.categorias.includes(c)) dados.categorias.push(c); }
+  function categoriasUsadas(){
+    const s=new Set(CATS_PADRAO);
+    (dados.categorias||[]).forEach(c=>c&&s.add(c));
+    dados.lancamentos.forEach(l=>l.categoria&&s.add(l.categoria));
+    dados.contas.forEach(c=>c.categoria&&s.add(c.categoria));
+    dados.fixas.forEach(f=>f.categoria&&s.add(f.categoria));
+    dados.variaveis.forEach(v=>v.categoria&&s.add(v.categoria));
+    return [...s].sort((a,b)=>a.localeCompare(b));
+  }
+  function refreshCategorias(){
+    const dl=document.getElementById('cats'); if(!dl) return;
+    dl.innerHTML=categoriasUsadas().map(c=>`<option>${String(c).replace(/"/g,'&quot;')}</option>`).join('');
   }
 
   // ===== Resumo =====
   function renderResumo(){
     const filtro=document.getElementById('filtroMes').value;
-    const noMes=(iso)=> filtro==='todos' || mesDe(iso)===filtro;
+    const todos=filtro==='todos';
+    const noMes=(iso)=> todos || mesDe(iso)===filtro;
     const porCat={};
     let receitas=0, despesas=0;
+    let tDia=0, tFixa=0, tVar=0, tParc=0;
     dados.lancamentos.forEach(l=>{
       if(!noMes(l.data)) return;
       if(l.tipo==='receita') receitas+=l.valor;
-      else { despesas+=l.valor; porCat[l.categoria]=(porCat[l.categoria]||0)+l.valor; }
+      else { despesas+=l.valor; tDia+=l.valor; porCat[l.categoria]=(porCat[l.categoria]||0)+l.valor; }
     });
     dados.contas.forEach(c=>c.parcelas.forEach(p=>{
-      if(p.pago){ const mAttr=maxMes(mesDe(p.vencimento), mesDe(p.pagoEm||p.vencimento)); if(filtro==='todos'||mAttr===filtro){ despesas+=p.valor; porCat[c.categoria]=(porCat[c.categoria]||0)+p.valor; } }
+      if(p.pago){ const mAttr=maxMes(mesDe(p.vencimento), mesDe(p.pagoEm||p.vencimento)); if(todos||mAttr===filtro){ despesas+=p.valor; tParc+=p.valor; porCat[c.categoria]=(porCat[c.categoria]||0)+p.valor; } }
     }));
     dados.fixas.forEach(f=>Object.entries(f.pagamentos||{}).forEach(([ref,pg])=>{
       const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
-      if(filtro==='todos'||mAttr===filtro){ const v=(pg&&pg.valor!=null)?pg.valor:f.valor; despesas+=v; porCat[f.categoria]=(porCat[f.categoria]||0)+v; }
+      if(todos||mAttr===filtro){ const v=(pg&&pg.valor!=null)?pg.valor:f.valor; despesas+=v; tFixa+=v; porCat[f.categoria]=(porCat[f.categoria]||0)+v; }
     }));
     dados.variaveis.forEach(v=>Object.entries(v.pagamentos||{}).forEach(([ref,pg])=>{
       const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
-      if(filtro==='todos'||mAttr===filtro){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ despesas+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } }
+      if(todos||mAttr===filtro){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ despesas+=val; tVar+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } }
     }));
     const saldo=receitas-despesas;
+    const suf = todos ? ' (todos)' : ' no mês';
+    document.getElementById('lbl-receitas').textContent='Recebido'+suf;
+    document.getElementById('lbl-despesas').textContent='Gastei'+suf;
+    document.getElementById('lbl-saldo').textContent='Saldo'+(todos?' (todos)':' do mês');
     document.getElementById('c-receitas').textContent=brl(receitas);
     document.getElementById('c-despesas').textContent=brl(despesas);
     const se=document.getElementById('c-saldo'); se.textContent=brl(saldo); se.className='valor '+(saldo>=0?'azul':'vermelho');
 
+    // Para onde foi o dinheiro (por tipo)
+    const tipos=[{nome:'🛒 Dia a dia',v:tDia},{nome:'📌 Contas fixas',v:tFixa},{nome:'🔌 Variáveis',v:tVar},{nome:'📅 Parceladas',v:tParc}].filter(t=>t.v>0).sort((a,b)=>b.v-a.v);
+    const ptEl=document.getElementById('porTipo'), tipoVazio=document.getElementById('tipoVazio');
+    if(tipos.length){ tipoVazio.style.display='none'; const maxT=Math.max(...tipos.map(t=>t.v));
+      ptEl.innerHTML=tipos.map(t=>{ const pct=despesas>0?(t.v/despesas*100):0; return `<div class="barra-linha"><div class="barra-nome">${t.nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(t.v/maxT*100).toFixed(0)}%"></div></div><div class="barra-val num">${brl(t.v)}<small>${pct.toFixed(0)}%</small></div></div>`; }).join('');
+    } else { ptEl.innerHTML=''; tipoVazio.style.display='block'; }
+
+    // Gastos por categoria
     const cats=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
     const barras=document.getElementById('barras'), catVazio=document.getElementById('catVazio');
     const totalCat=cats.reduce((s,c)=>s+c[1],0);
     if(cats.length){ catVazio.style.display='none'; const max=Math.max(...cats.map(c=>c[1]));
-      barras.innerHTML=cats.map(([nome,val])=>{ const pct=totalCat>0?(val/totalCat*100):0; return `<div class="barra-linha"><div class="barra-nome">${nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(val/max*100).toFixed(0)}%"></div></div><div class="barra-val num">${brl(val)}<small>${pct.toFixed(0)}% do mês</small></div></div>`; }).join('');
+      barras.innerHTML=cats.map(([nome,val])=>{ const pct=totalCat>0?(val/totalCat*100):0; return `<div class="barra-linha"><div class="barra-nome">${nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(val/max*100).toFixed(0)}%"></div></div><div class="barra-val num">${brl(val)}<small>${pct.toFixed(0)}%</small></div></div>`; }).join('');
     } else { barras.innerHTML=''; catVazio.style.display='block'; }
 
     renderSituacao();
@@ -809,6 +850,7 @@
     const dia=parseInt(document.getElementById('vr-dia').value,10);
     const desc=document.getElementById('vr-descricao').value.trim();
     if(!desc||!(dia>=1&&dia<=31)) return;
+    addCategoria(document.getElementById('vr-categoria').value.trim());
     dados.variaveis.push({ id:Date.now(), descricao:desc, categoria:document.getElementById('vr-categoria').value.trim()||'Contas variáveis', dia, desde:mesDe(hojeISO()), pagamentos:{} });
     salvar(); e.target.reset(); atualizarTudo();
   };
@@ -828,8 +870,14 @@
         const acao=p.pago?`<button class="btn-mini" data-conta="${c.id}" data-parc="${p.n}" data-acao="desmarcar">Desfazer</button>`:`<button class="btn-mini pagar" data-conta="${c.id}" data-parc="${p.n}" data-acao="pagar">Marcar paga</button>`;
         return `<tr><td>${rotulo}</td><td>${fmtData(p.vencimento)}</td><td><span class="tag ${cls}">${status}</span></td><td style="text-align:right" class="num">${brl(p.valor)}</td><td style="text-align:right;white-space:nowrap">${acao} <button class="ed-btn" data-ed-parc="${c.id}_${p.n}" title="Editar parcela">✎</button></td></tr>`;
       }).join('');
-      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div><table><tbody>${linhas}</tbody></table></div>`;
+      const many=total>6;
+      const prox=c.parcelas.find(p=>!p.pago);
+      const proxTxt = prox ? `Próxima: ${total>1?('parcela '+prox.n+'/'+total):'pagamento'} em ${fmtData(prox.vencimento)} · ${brl(prox.valor)}` : '✅ Tudo pago!';
+      const resumoLinha = many ? `<div style="margin:8px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="prog">${proxTxt}</span><button class="btn-mini" data-toggle-parc="${c.id}" data-n="${total}">Ver as ${total} parcelas ▾</button></div>` : '';
+      const tableStyle = many ? ' style="display:none"' : '';
+      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${resumoLinha}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
     }).join('');
+    wrap.querySelectorAll('[data-toggle-parc]').forEach(b=>{ b.onclick=()=>{ const t=document.getElementById('parc-tab-'+b.dataset.toggleParc); if(!t) return; const escondido=t.style.display==='none'; t.style.display=escondido?'':'none'; b.textContent=escondido?'Esconder parcelas ▴':`Ver as ${b.dataset.n} parcelas ▾`; }; });
     wrap.querySelectorAll('[data-acao]').forEach(b=>{
       b.onclick=()=>{ const c=dados.contas.find(x=>x.id===Number(b.dataset.conta)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(b.dataset.parc)); if(!p) return;
         if(b.dataset.acao==='pagar'){ p.pago=true; p.pagoEm=hojeISO(); } else { p.pago=false; p.pagoEm=null; } salvar(); atualizarTudo(); };
@@ -889,6 +937,7 @@
       let v=el.value;
       if(f.type==='number'){ v=parseFloat(String(v).replace(',','.')); if(f.k==='meta'){ if(isNaN(v)||v<0) v=0; } else { if(isNaN(v)||v<=0) continue; if(f.k==='dia') v=Math.min(31,Math.max(1,Math.round(v))); } }
       else if(f.k==='descricao'||f.k==='nome'){ v=String(v).trim(); if(!v) continue; }
+      if(f.k==='categoria') addCategoria(v);
       edObj[f.k]=v;
     }
     salvar(); fecharEd(); atualizarTudo();
@@ -967,6 +1016,7 @@
     const c=document.getElementById('mt-categoria').value.trim();
     const lim=parseFloat(document.getElementById('mt-limite').value);
     if(!c||!(lim>0)) return;
+    addCategoria(c);
     const ex=dados.metas.find(m=>m.categoria.toLowerCase()===c.toLowerCase());
     if(ex) ex.limite=lim; else dados.metas.push({categoria:c, limite:lim});
     salvar(); e.target.reset(); atualizarTudo();
@@ -1049,18 +1099,20 @@
     salvar(); e.target.reset(); atualizarTudo();
   };
 
-  function atualizarTudo(){ atualizarFiltroMeses(); renderResumo(); renderFixas(); renderVariaveis(); renderContas(); renderDia(); renderCaixinhas(); renderRelatorios(); }
+  function atualizarTudo(){ refreshCategorias(); atualizarFiltroMeses(); renderResumo(); renderFixas(); renderVariaveis(); renderContas(); renderDia(); renderCaixinhas(); renderRelatorios(); }
 
   // ===== Formulários =====
   document.getElementById('formDia').onsubmit=(e)=>{
     e.preventDefault(); const valor=parseFloat(document.getElementById('d-valor').value); if(!(valor>0)) return;
     const dataEscolhida=document.getElementById('d-data').value || hojeISO();
+    addCategoria(document.getElementById('d-categoria').value.trim());
     dados.lancamentos.push({ id:Date.now(), descricao:document.getElementById('d-descricao').value.trim(), valor, tipo:document.getElementById('d-tipo').value, categoria:document.getElementById('d-categoria').value.trim()||'Outros', data:dataEscolhida });
     salvar(); e.target.reset(); document.getElementById('d-data').value=''; atualizarTudo();
   };
   document.getElementById('formFixa').onsubmit=(e)=>{
     e.preventDefault(); const valor=parseFloat(document.getElementById('fx-valor').value); const dia=parseInt(document.getElementById('fx-dia').value,10);
     if(!(valor>0)||!(dia>=1&&dia<=31)) return;
+    addCategoria(document.getElementById('fx-categoria').value.trim());
     dados.fixas.push({ id:Date.now(), descricao:document.getElementById('fx-descricao').value.trim(), valor, categoria:document.getElementById('fx-categoria').value.trim()||'Contas fixas', dia, desde:mesDe(hojeISO()), pagamentos:{} });
     salvar(); e.target.reset(); atualizarTudo();
   };
@@ -1072,6 +1124,7 @@
     if(!(valorParcela>0)||!venc1) return;
     const parcelas=[];
     for(let i=1;i<=nParc;i++){ parcelas.push({ n:i, valor:valorParcela, vencimento:addMeses(venc1,i-1), pago:false, pagoEm:null }); }
+    addCategoria(document.getElementById('ct-categoria').value.trim());
     dados.contas.push({ id:Date.now(), descricao:document.getElementById('ct-descricao').value.trim(), categoria:document.getElementById('ct-categoria').value.trim()||'Cartão', parcelas });
     salvar(); e.target.reset(); document.getElementById('ct-parcelas').value='1'; atualizarTudo();
   };
