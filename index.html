@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<meta http-equiv="Expires" content="0" />
 <title>Controle Financeiro</title>
 <style>
   :root{
@@ -223,6 +226,11 @@
     <div class="campo"><label>Senha</label><input id="lg-senha" type="password" placeholder="sua senha" /></div>
     <button id="btnEntrar">Entrar</button>
     <button id="btnCriar" class="sec">Criar conta</button>
+    <button id="btnEsqueci" class="sec">Esqueci minha senha</button>
+    <div id="lg-recovery" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+      <div class="campo"><label>Nova senha</label><input id="lg-novasenha" type="password" placeholder="mínimo 6 caracteres" /></div>
+      <button id="btnNovaSenha">Salvar nova senha</button>
+    </div>
     <div class="login-msg" id="loginMsg"></div>
   </div>
 </div>
@@ -231,7 +239,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar</div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v7</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -1260,6 +1268,18 @@
   function mostrarLogin(){ document.getElementById('loginOverlay').style.display='flex'; }
   async function iniciarNuvem(){
     sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    sb.auth.onAuthStateChange((event)=>{
+      if(event==='PASSWORD_RECOVERY'){
+        mostrarLogin();
+        document.getElementById('lg-recovery').style.display='block';
+        document.getElementById('lg-email').closest('.campo').style.display='none';
+        document.getElementById('lg-senha').closest('.campo').style.display='none';
+        document.getElementById('btnEntrar').style.display='none';
+        document.getElementById('btnCriar').style.display='none';
+        document.getElementById('btnEsqueci').style.display='none';
+        msgLogin('Crie sua nova senha abaixo.','ok');
+      }
+    });
     const { data:{ session } } = await sb.auth.getSession();
     if(session&&session.user){ await entrarNoApp(session.user); } else { mostrarLogin(); atualizarTudo(); }
     document.getElementById('btnEntrar').onclick=async ()=>{
@@ -1274,6 +1294,24 @@
       const { data, error } = await sb.auth.signUp({ email, password:senha });
       if(error){ msgLogin('Erro: '+error.message,'erro'); return; }
       if(data.session&&data.user){ await entrarNoApp(data.user); } else { msgLogin('Conta criada! Se pedir, confirme pelo e-mail e clique em Entrar.','ok'); }
+    };
+    document.getElementById('btnEsqueci').onclick=async ()=>{
+      const email=document.getElementById('lg-email').value.trim();
+      if(!email){ msgLogin('Digite seu e-mail acima e clique de novo.','erro'); return; }
+      msgLogin('Enviando link…');
+      const redir=window.location.href.split('#')[0].split('?')[0];
+      const { error } = await sb.auth.resetPasswordForEmail(email,{ redirectTo:redir });
+      if(error){ msgLogin('Erro: '+error.message,'erro'); return; }
+      msgLogin('Pronto! Enviamos um link pro '+email+'. Abra o e-mail e clique no link pra criar uma senha nova.','ok');
+    };
+    document.getElementById('btnNovaSenha').onclick=async ()=>{
+      const nova=document.getElementById('lg-novasenha').value;
+      if(nova.length<6){ msgLogin('A nova senha precisa de 6+ caracteres.','erro'); return; }
+      msgLogin('Salvando…');
+      const { data, error } = await sb.auth.updateUser({ password:nova });
+      if(error){ msgLogin('Erro: '+error.message,'erro'); return; }
+      msgLogin('Senha alterada! Entrando…','ok');
+      if(data&&data.user){ await entrarNoApp(data.user); }
     };
     document.getElementById('btnSair').onclick=async ()=>{ await sb.auth.signOut(); location.reload(); };
   }
