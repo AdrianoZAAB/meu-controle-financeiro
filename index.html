@@ -309,7 +309,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v16</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v17</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -806,7 +806,9 @@
         const nome=c.descricao+(c.parcelas.length>1?` (${p.n}/${c.parcelas.length})`:'');
         const mv=mesDe(p.vencimento);
         if(p.pago){
+          const pmP=mesDe(p.pagoEm||p.vencimento);
           if(mv===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
+          else if(pmP===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n,ref:mv,anterior:true});
         } else if(mv===mesAtual){
           aPagar.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n,categoria:c.categoria});
         } else if(mv<mesAtual){
@@ -822,7 +824,9 @@
     });
     dados.fixas.forEach(f=>{
       Object.entries(f.pagamentos).forEach(([ref,pg])=>{
+        const pmF=(pg&&pg.data)?mesDe(pg.data):ref;
         if(ref===mesAtual) pagas.push({kind:'fixa',nome:f.descricao,valor:(pg&&pg.valor!=null?pg.valor:f.valor),venc:vencFixaNoMes(f.dia,ref),fId:f.id,mesRef:ref});
+        else if(pmF===mesAtual) pagas.push({kind:'fixa',nome:f.descricao,valor:(pg&&pg.valor!=null?pg.valor:f.valor),venc:vencFixaNoMes(f.dia,ref),fId:f.id,mesRef:ref,ref:ref,anterior:true});
       });
       let m=f.desde||mesAtual; let guarda=0;
       while(m<mesAtual && guarda<600){ if(!f.pagamentos[m]) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m,categoria:f.categoria}); m=proxMes(m); guarda++; }
@@ -833,7 +837,9 @@
         const pago = pg && pg.pago!==false;   // sem o campo pago = pago (compatível com dados antigos)
         const val = (pg && pg.valor!=null) ? pg.valor : 0;
         if(pago){
+          const pmV=(pg&&pg.data)?mesDe(pg.data):ref;
           if(ref===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
+          else if(pmV===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,ref:ref,anterior:true});
         } else {
           if(ref===mesAtual) aPagar.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,categoria:v.categoria});
           else if(ref<mesAtual) atrasadas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),ref:ref,vId:v.id,mesRef:ref,categoria:v.categoria});
@@ -845,7 +851,7 @@
     });
     atrasadas.sort((a,b)=>a.venc.localeCompare(b.venc));
     aPagar.sort((a,b)=>a.venc.localeCompare(b.venc));
-    pagas.sort((a,b)=>a.venc.localeCompare(b.venc));
+    pagas.sort((a,b)=>(a.anterior?1:0)-(b.anterior?1:0) || a.venc.localeCompare(b.venc));
     return {atrasadas,aPagar,pagas};
   }
   function renderSituacao(){
@@ -920,7 +926,7 @@
           : `<button class="btn-mini pagar item-pagar" data-act="pagar" data-pk="fixa" data-f="${x.fId}" data-mes="${x.mesRef}">Marcar paga</button>`;
       }
       const clsAl = grupo==='atrasadas'?'venc':(grupo==='aPagar'?'prox':'');
-      const estilo = paga?'style="border-left-color:var(--pos);background:var(--pos-bg);"':'';
+      const estilo = paga ? (x.anterior ? 'style="border-left-color:var(--ink-3);background:var(--surface-2);opacity:.68;font-size:.9em;"' : 'style="border-left-color:var(--pos);background:var(--pos-bg);"') : '';
       const cor = grupo==='atrasadas'?'vermelho':(grupo==='aPagar'?'amarelo':'verde');
       const valorTxt = x.semValor ? `<span class="prog" style="font-weight:600;font-style:italic">a definir</span>` : `<span class="${cor} num" style="font-weight:700;">${brl(x.valor)}</span>`;
       return `<div class="alerta ${clsAl}" ${estilo}><span><strong>${x.nome}</strong> <span class="prog">[${kindTag}]</span>${refTxt} — ${fmtData(x.venc)}${quando?(' · '+quando):''}</span><span style="display:flex;align-items:center;gap:10px;">${valorTxt}${acao}</span></div>`;
