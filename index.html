@@ -7,24 +7,32 @@
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
 <title>Controle Financeiro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
 <style>
   :root{
-    --bg:#f2f5fb; --surface:#ffffff; --surface-2:#f6f8fc; --surface-3:#eef2f8;
-    --line:#e6eaf3; --line-soft:#eef1f7;
-    --ink:#1b2436; --ink-2:#5b6a85; --ink-3:#95a1b8;
-    --accent:#0f9d6b; --accent-2:#0b8a5d; --accent-soft:rgba(15,157,107,.10); --accent-bd:rgba(15,157,107,.24);
+    --bg:#F6F4EF; --surface:#ffffff; --surface-2:#FBFAF6; --surface-3:#F1EDE4;
+    --line:#EAE5DB; --line-soft:#F2EEE6;
+    --ink:#2A2620; --ink-2:#6C6558; --ink-3:#9E978A;
+    --accent:#0FA877; --accent-2:#0B8B60; --accent-soft:rgba(15,168,119,.12); --accent-bd:rgba(15,168,119,.26);
     --brand:var(--accent); --brand-2:var(--accent-2);
-    --pos:#0f9d6b; --pos-bg:rgba(15,157,107,.10); --pos-bd:rgba(15,157,107,.24);
-    --warn:#c77d06; --warn-bg:rgba(199,125,6,.12); --warn-bd:rgba(199,125,6,.26);
-    --neg:#e0475a; --neg-bg:rgba(224,71,90,.10); --neg-bd:rgba(224,71,90,.24);
-    --shadow:0 12px 30px rgba(20,30,55,.10); --shadow-sm:0 1px 2px rgba(20,30,55,.04),0 6px 16px rgba(20,30,55,.06);
-    --r:18px;
+    --violet:#8354E6; --blue:#2E7DE0; --coral:#F0603D;
+    --pos:#0FA877; --pos-bg:rgba(15,168,119,.12); --pos-bd:rgba(15,168,119,.26);
+    --warn:#E0930F; --warn-bg:rgba(224,147,15,.14); --warn-bd:rgba(224,147,15,.30);
+    --neg:#E5533B; --neg-bg:rgba(229,83,59,.11); --neg-bd:rgba(229,83,59,.26);
+    --shadow:0 10px 28px rgba(60,50,30,.10); --shadow-sm:0 1px 2px rgba(60,50,30,.05),0 6px 16px rgba(60,50,30,.06);
+    --r:20px;
   }
   *{box-sizing:border-box;}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  body{margin:0;font-family:"DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     background:var(--bg);
     color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
   .num{font-variant-numeric:tabular-nums;}
+  /* Fontes de destaque (títulos e números) */
+  .hd-title,.painel h2,.login-box h2,.ed-box h2,.card .valor,.mini .v,.prev-v,.cx-total,
+  .valor,.big-num,.print-h1{font-family:"Nunito","DM Sans",sans-serif;letter-spacing:-.01em;}
+  .painel h2{font-weight:800;} .card .valor,.mini .v,.prev-v{font-weight:800;}
 
   /* Header / app bar */
   header{background:rgba(255,255,255,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;}
@@ -48,7 +56,7 @@
   .abas{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:5px;display:flex;gap:4px;margin-bottom:20px;overflow-x:auto;box-shadow:var(--shadow-sm);}
   .aba{flex:1 0 auto;padding:10px 14px;border-radius:10px;border:none;background:transparent;color:var(--ink-2);cursor:pointer;font-weight:600;font-size:.86rem;text-align:center;white-space:nowrap;transition:.15s;}
   .aba:hover{color:var(--ink);}
-  .aba.ativa{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(20,30,55,.14);}
+  .aba.ativa{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;box-shadow:0 6px 14px rgba(15,168,119,.30);}
   section{display:none;} section.ativa{display:block;animation:fade .25s ease;}
   @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
 
@@ -213,6 +221,37 @@
     .cards3{grid-template-columns:1fr;}
     .hd-sub{display:none;}
   }
+  /* ===== Cartão: carteira de limite ===== */
+  .cc-wallet{background:linear-gradient(140deg,#7C4FE0,#9d6bf0);border-radius:14px;padding:15px 16px;color:#fff;margin-top:8px;box-shadow:var(--shadow-sm);}
+  .cc-cap{font-size:.78rem;font-weight:700;opacity:.92;display:flex;align-items:center;gap:5px;}
+  .cc-disp{font-family:"Nunito",sans-serif;font-weight:900;font-size:1.9rem;line-height:1.05;margin:3px 0 12px;}
+  .cc-bar{height:10px;background:rgba(255,255,255,.30);border-radius:6px;overflow:hidden;}
+  .cc-fill{height:100%;border-radius:6px;background:#fff;transition:width .3s;}
+  .cc-foot{display:flex;justify-content:space-between;font-size:.76rem;font-weight:600;margin-top:7px;opacity:.96;}
+
+  /* ===== Resumo do mês em PDF ===== */
+  #printArea{display:none;}
+  .print-h1{font-size:1.55rem;font-weight:900;margin:0 0 2px;color:#1f2a20;}
+  .print-sub{color:#666;font-size:.9rem;margin-bottom:18px;}
+  .print-kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+  .print-kpi{border:1px solid #e2e2e2;border-radius:12px;padding:11px 15px;min-width:130px;}
+  .print-kpi small{display:block;color:#777;font-size:.68rem;text-transform:uppercase;letter-spacing:.4px;font-weight:700;margin-bottom:3px;}
+  .print-kpi b{font-size:1.2rem;font-family:"Nunito",sans-serif;font-weight:800;}
+  .print-sec-h{font-size:1.02rem;font-weight:800;margin:20px 0 8px;padding-bottom:6px;border-bottom:2px solid #eee;font-family:"Nunito",sans-serif;}
+  table.print-tbl{width:100%;border-collapse:collapse;margin-bottom:4px;}
+  table.print-tbl th,table.print-tbl td{text-align:left;padding:7px 9px;border-bottom:1px solid #eee;font-size:.86rem;}
+  table.print-tbl th{color:#777;font-size:.66rem;text-transform:uppercase;letter-spacing:.4px;font-weight:700;}
+  table.print-tbl td.v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;}
+  .print-tot{text-align:right;font-weight:800;font-family:"Nunito",sans-serif;padding:8px 9px;font-size:.95rem;}
+  .print-empty{color:#999;font-size:.85rem;padding:6px 2px;}
+  .print-foot{margin-top:22px;color:#999;font-size:.74rem;border-top:1px solid #eee;padding-top:10px;}
+  @media print{
+    @page{margin:15mm;}
+    html,body{background:#fff!important;}
+    header,.abas,.topo,.aviso-local,main>section,#loginOverlay,#edOverlay{display:none!important;}
+    main{max-width:none;margin:0;padding:0;}
+    #printArea{display:block!important;color:#111;}
+  }
 </style>
 </head>
 <body>
@@ -239,7 +278,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v7</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v8</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -270,6 +309,7 @@
     <div class="topo">
       <label style="color:var(--ink-3);font-size:.82rem;align-self:center;font-weight:600;">Período:</label>
       <select id="filtroMes"><option value="todos">Todos os meses</option></select>
+      <button class="btn-exportar" id="btnResumoPDF" title="Baixar o resumo do mês (contas a pagar e pagas) em PDF">⬇ Baixar resumo (PDF)</button>
     </div>
     <div class="cards">
       <div class="card"><div class="card-ic ic-pos">↑</div><div><small id="lbl-receitas">Recebido no mês</small><div class="valor verde" id="c-receitas">R$ 0,00</div></div></div>
@@ -472,6 +512,8 @@
       <div class="vazio" id="metasVazio">Nenhuma meta definida ainda. 👆</div>
     </div>
   </section>
+
+  <div id="printArea"></div>
 </main>
 
 <datalist id="cats">
@@ -1008,6 +1050,45 @@
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   document.getElementById('btnExportar').onclick=exportarCSV;
+
+  // ===== Baixar resumo do mês em PDF =====
+  function exportarResumoMes(){
+    const mesAtual=mesDe(hojeISO());
+    const {atrasadas,aPagar,pagas}=coletarSituacao();
+    const soma=(a)=>a.reduce((s,x)=>s+x.valor,0);
+    let receb=0, dia=0;
+    dados.lancamentos.forEach(l=>{ if(mesDe(l.data)===mesAtual){ if(l.tipo==='receita') receb+=l.valor; else dia+=l.valor; } });
+    const pago=soma(pagas), aVencer=soma(aPagar), atras=soma(atrasadas);
+    const totalPrevisto=dia+pago+aVencer, saldoPrev=receb-totalPrevisto;
+    const kind=(k)=>k==='fixa'?'Fixa':(k==='variavel'?'Variável':'Parcela');
+    const tabela=(arr)=> arr.length
+      ? '<table class="print-tbl"><thead><tr><th>Conta</th><th>Tipo</th><th>Vencimento</th><th style="text-align:right">Valor</th></tr></thead><tbody>'
+        + arr.map(x=>`<tr><td>${x.nome}${x.ref?(' <span style="color:#999">('+nomeMes(x.ref)+')</span>'):''}</td><td>${kind(x.kind)}</td><td>${fmtData(x.venc)}</td><td class="v">${x.semValor?'a definir':brl(x.valor)}</td></tr>`).join('')
+        + '</tbody></table>'
+      : '<div class="print-empty">Nada por aqui. 👍</div>';
+    const ag=new Date();
+    const dd=String(ag.getDate()).padStart(2,'0')+'/'+String(ag.getMonth()+1).padStart(2,'0')+'/'+ag.getFullYear();
+    document.getElementById('printArea').innerHTML=`
+      <div class="print-h1">💰 Resumo de ${nomeMes(mesAtual)}</div>
+      <div class="print-sub">Gerado em ${dd} · Controle Financeiro</div>
+      <div class="print-kpis">
+        <div class="print-kpi"><small>Recebido no mês</small><b>${brl(receb)}</b></div>
+        <div class="print-kpi"><small>Contas pagas</small><b>${brl(pago)}</b></div>
+        <div class="print-kpi"><small>A pagar no mês</small><b>${brl(aVencer)}</b></div>
+        <div class="print-kpi"><small>Saldo previsto</small><b>${brl(saldoPrev)}</b></div>
+      </div>
+      <div class="print-sec-h">🟡 Contas a pagar este mês (${aPagar.length})</div>
+      ${tabela(aPagar)}
+      <div class="print-tot">Total a pagar: ${brl(aVencer)}</div>
+      <div class="print-sec-h">✅ Contas já pagas este mês (${pagas.length})</div>
+      ${tabela(pagas)}
+      <div class="print-tot">Total pago: ${brl(pago)}</div>
+      ${atrasadas.length?`<div class="print-sec-h">🔴 Atrasadas de meses anteriores (${atrasadas.length})</div>${tabela(atrasadas)}<div class="print-tot">Total atrasado: ${brl(atras)}</div>`:''}
+      <div class="print-foot">Dia a dia no mês: ${brl(dia)} · Total previsto de gastos: ${brl(totalPrevisto)}.<br>Para salvar em PDF, escolha <strong>“Salvar como PDF”</strong> na janela de impressão que vai abrir.</div>`;
+    window.print();
+  }
+  document.getElementById('btnResumoPDF').onclick=exportarResumoMes;
+
   document.getElementById('buscaDia').oninput=renderDia;
   document.getElementById('buscaTipo').onchange=renderDia;
 
@@ -1168,15 +1249,21 @@
         else { desc='Ajuste do disponível'; sinal=''; cor='azul'; val=m.valor; }
         return `<div class="alerta" style="padding:8px 12px"><span>${fmtData(m.data)} · ${desc}</span><span class="${cor} num" style="font-weight:700">${sinal?sinal+' ':''}${brl(val)}</span></div>`;
       }).join('')+`</div>` : '';
-      return `<div class="conta-box">
+      const fillCor = pctUsado>=90?'var(--neg)':(pctUsado>=70?'var(--warn)':'#fff');
+      return `<div class="conta-box cc-card">
         <div class="conta-cab"><strong>💳 ${ct.nome}</strong>
           <span style="white-space:nowrap"><button class="ed-btn" data-ed-cc="${ct.id}" title="Editar">✎</button><button class="excluir" data-cc-del="${ct.id}" title="Excluir cartão">✕</button></span></div>
-        <div style="font-size:1.05rem;margin-top:2px">Disponível: <span class="num verde" style="font-weight:750">${brl(ct.disponivel||0)}</span></div>
-        <div class="prog" style="margin-top:2px">${limiteTxt}</div>
-        ${barra}
+        <div class="cc-wallet">
+          <div class="cc-cap">💳 Disponível pra usar</div>
+          <div class="cc-disp num">${brl(ct.disponivel||0)}</div>
+          ${temLim
+            ? `<div class="cc-bar"><div class="cc-fill" style="width:${pctUsado}%;background:${fillCor}"></div></div>
+               <div class="cc-foot"><span>Usado ${brl(usado)}</span><span>Limite ${brl(ct.limite)}</span></div>`
+            : `<div class="cc-foot" style="justify-content:flex-start;opacity:.85">Sem limite definido</div>`}
+        </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
           <button class="btn-mini pagar" data-cc-fatura="${ct.id}">🧾 Paguei a fatura</button>
-          <button class="btn-mini" data-cc-uso="${ct.id}">💳 Usei o cartão</button>
+          <button class="btn-mini" data-cc-uso="${ct.id}">🛒 Usei o cartão</button>
           <button class="btn-mini" data-cc-ajuste="${ct.id}">✏️ Ajustar</button>
           ${movs.length?`<button class="btn-mini" data-cc-hist="${ct.id}">📜 Histórico (${movs.length})</button>`:''}
         </div>
