@@ -300,7 +300,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v12</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v13</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -368,6 +368,12 @@
         </div>
       </details>
     </div>
+
+    <details class="painel det" open>
+      <summary><span>💰 O que ainda devo <span class="prog" style="font-weight:500;">(por categoria)</span></span></summary>
+      <div id="devoCategoria"></div>
+      <div class="vazio" id="devoVazio">Nada a pagar por enquanto. 🎉</div>
+    </details>
 
     <!-- Detalhes (abrem só se você quiser) -->
     <details class="painel det">
@@ -785,31 +791,41 @@
   function coletarSituacao(){
     const mesAtual=mesDe(hojeISO());
     const atrasadas=[], aPagar=[], pagas=[];
-    dados.contas.forEach(c=>c.parcelas.forEach(p=>{
-      const nome=c.descricao+(c.parcelas.length>1?` (${p.n}/${c.parcelas.length})`:'');
-      const mv=mesDe(p.vencimento);
-      if(p.pago){
-        if(mv===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
-      } else {
-        if(mv===mesAtual) aPagar.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
-        else if(mv<mesAtual) atrasadas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,ref:mv,cId:c.id,pn:p.n});
+    dados.contas.forEach(c=>{
+      const atrasadasDaCompra=[];
+      c.parcelas.forEach(p=>{
+        const nome=c.descricao+(c.parcelas.length>1?` (${p.n}/${c.parcelas.length})`:'');
+        const mv=mesDe(p.vencimento);
+        if(p.pago){
+          if(mv===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
+        } else if(mv===mesAtual){
+          aPagar.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n,categoria:c.categoria});
+        } else if(mv<mesAtual){
+          atrasadasDaCompra.push({p,mv,nome});
+        }
+      });
+      if(atrasadasDaCompra.length){
+        atrasadasDaCompra.sort((a,b)=>a.p.vencimento.localeCompare(b.p.vencimento));
+        const o=atrasadasDaCompra[0], extra=atrasadasDaCompra.length-1;
+        const somaOver=atrasadasDaCompra.reduce((s,x)=>s+x.p.valor,0);
+        atrasadas.push({kind:'parcela',nome:o.nome+(extra>0?` (+${extra} atrasada${extra>1?'s':''})`:''),valor:somaOver,venc:o.p.vencimento,ref:o.mv,cId:c.id,pn:o.p.n,categoria:c.categoria});
       }
-    }));
+    });
     dados.fixas.forEach(f=>{
       Object.entries(f.pagamentos).forEach(([ref,pg])=>{
         if(ref===mesAtual) pagas.push({kind:'fixa',nome:f.descricao,valor:(pg&&pg.valor!=null?pg.valor:f.valor),venc:vencFixaNoMes(f.dia,ref),fId:f.id,mesRef:ref});
       });
       let m=f.desde||mesAtual; let guarda=0;
-      while(m<mesAtual && guarda<600){ if(!f.pagamentos[m]) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m}); m=proxMes(m); guarda++; }
-      if(!f.pagamentos[mesAtual]) aPagar.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,mesAtual),fId:f.id,mesRef:mesAtual});
+      while(m<mesAtual && guarda<600){ if(!f.pagamentos[m]) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m,categoria:f.categoria}); m=proxMes(m); guarda++; }
+      if(!f.pagamentos[mesAtual]) aPagar.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,mesAtual),fId:f.id,mesRef:mesAtual,categoria:f.categoria});
     });
     dados.variaveis.forEach(v=>{
       Object.entries(v.pagamentos).forEach(([ref,pg])=>{
         if(ref===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:(pg&&pg.valor!=null?pg.valor:0),venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
       });
       let m=v.desde||mesAtual; let guarda=0;
-      while(m<mesAtual && guarda<600){ if(!v.pagamentos[m]) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m}); m=proxMes(m); guarda++; }
-      if(!v.pagamentos[mesAtual]) aPagar.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,mesAtual),vId:v.id,mesRef:mesAtual});
+      while(m<mesAtual && guarda<600){ if(!v.pagamentos[m]) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m,categoria:v.categoria}); m=proxMes(m); guarda++; }
+      if(!v.pagamentos[mesAtual]) aPagar.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,mesAtual),vId:v.id,mesRef:mesAtual,categoria:v.categoria});
     });
     atrasadas.sort((a,b)=>a.venc.localeCompare(b.venc));
     aPagar.sort((a,b)=>a.venc.localeCompare(b.venc));
@@ -825,6 +841,20 @@
     document.getElementById('s-apagar-q').textContent=aPagar.length+' conta(s)';
     document.getElementById('s-atras').textContent=brl(soma(atrasadas));
     document.getElementById('s-atras-q').textContent=atrasadas.length+' conta(s)';
+
+    // O que ainda devo, por categoria (a vencer + atrasadas, com valor)
+    const devoCat={};
+    [...aPagar, ...atrasadas].forEach(x=>{ if(x.semValor) return; const c=x.categoria||'Outros'; devoCat[c]=(devoCat[c]||0)+x.valor; });
+    const devoEntries=Object.entries(devoCat).sort((a,b)=>b[1]-a[1]);
+    const devoEl=document.getElementById('devoCategoria'), devoVazio=document.getElementById('devoVazio');
+    if(devoEl){
+      if(devoEntries.length){
+        devoVazio.style.display='none';
+        const maxD=Math.max(...devoEntries.map(e=>e[1])); const totalD=devoEntries.reduce((s,e)=>s+e[1],0);
+        devoEl.innerHTML=devoEntries.map(([nome,val])=>{ const pct=totalD>0?(val/totalD*100):0; return `<div class="barra-linha"><div class="barra-nome">${nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(val/maxD*100).toFixed(0)}%;background:linear-gradient(90deg,var(--warn),var(--neg))"></div></div><div class="barra-val num">${brl(val)}<small>${pct.toFixed(0)}%</small></div></div>`; }).join('')
+          + `<div class="ex-linha ex-total" style="border-radius:12px;margin-top:8px;padding:12px 16px"><span>Total que ainda devo</span><span class="num vermelho">${brl(totalD)}</span></div>`;
+      } else { devoEl.innerHTML=''; devoVazio.style.display='block'; }
+    }
 
     // Previsão do mês: total de despesas do mês (dia a dia + fixas + parcelas), mesmo o que ainda não venceu
     const mesAtual=mesDe(hojeISO());
