@@ -300,7 +300,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v11</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v12</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -789,8 +789,7 @@
       const nome=c.descricao+(c.parcelas.length>1?` (${p.n}/${c.parcelas.length})`:'');
       const mv=mesDe(p.vencimento);
       if(p.pago){
-        const mAttr=maxMes(mv, mesDe(p.pagoEm||p.vencimento));
-        if(mAttr===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n, ref:(mv!==mesAtual?mv:undefined)});
+        if(mv===mesAtual) pagas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
       } else {
         if(mv===mesAtual) aPagar.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,cId:c.id,pn:p.n});
         else if(mv<mesAtual) atrasadas.push({kind:'parcela',nome,valor:p.valor,venc:p.vencimento,ref:mv,cId:c.id,pn:p.n});
@@ -798,8 +797,7 @@
     }));
     dados.fixas.forEach(f=>{
       Object.entries(f.pagamentos).forEach(([ref,pg])=>{
-        const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
-        if(mAttr===mesAtual) pagas.push({kind:'fixa',nome:f.descricao,valor:(pg&&pg.valor!=null?pg.valor:f.valor),venc:vencFixaNoMes(f.dia,ref),fId:f.id,mesRef:ref, ref:(ref!==mesAtual?ref:undefined)});
+        if(ref===mesAtual) pagas.push({kind:'fixa',nome:f.descricao,valor:(pg&&pg.valor!=null?pg.valor:f.valor),venc:vencFixaNoMes(f.dia,ref),fId:f.id,mesRef:ref});
       });
       let m=f.desde||mesAtual; let guarda=0;
       while(m<mesAtual && guarda<600){ if(!f.pagamentos[m]) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m}); m=proxMes(m); guarda++; }
@@ -807,8 +805,7 @@
     });
     dados.variaveis.forEach(v=>{
       Object.entries(v.pagamentos).forEach(([ref,pg])=>{
-        const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
-        if(mAttr===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:(pg&&pg.valor!=null?pg.valor:0),venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref, ref:(ref!==mesAtual?ref:undefined)});
+        if(ref===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:(pg&&pg.valor!=null?pg.valor:0),venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
       });
       let m=v.desde||mesAtual; let guarda=0;
       while(m<mesAtual && guarda<600){ if(!v.pagamentos[m]) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m}); m=proxMes(m); guarda++; }
