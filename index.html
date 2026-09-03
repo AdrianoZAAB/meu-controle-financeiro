@@ -309,7 +309,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v14</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v15</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -1071,7 +1071,7 @@
     const wrap=document.getElementById('listaContas'), vazio=document.getElementById('contasVazio');
     vazio.style.display=dados.contas.length?'none':'block';
     const hoje=hojeISO();
-    wrap.innerHTML=dados.contas.map(c=>{
+    const boxParc=(c)=>{
       const pagas=c.parcelas.filter(p=>p.pago).length; const total=c.parcelas.length;
       const totalValor=c.parcelas.reduce((s,p)=>s+p.valor,0);
       const linhas=c.parcelas.map(p=>{
@@ -1102,7 +1102,14 @@
       const toggle = colapsa ? `<button class="btn-mini" data-toggle-parc="${c.id}" data-n="${total}" style="margin-top:2px">Ver todas as ${total} parcelas ▾</button>` : '';
       const tableStyle = colapsa ? ' style="display:none;margin-top:8px"' : '';
       return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${destaque}${toggle}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
-    }).join('');
+    };
+    const ativas=dados.contas.filter(c=>c.parcelas.some(p=>!p.pago));
+    const quitadas=dados.contas.filter(c=>c.parcelas.every(p=>p.pago));
+    let htmlParc=ativas.map(boxParc).join('');
+    if(quitadas.length){
+      htmlParc+=`<details class="det-inline" style="margin-top:6px"><summary>✅ Compras já quitadas (${quitadas.length})</summary><div style="margin-top:12px">`+quitadas.map(boxParc).join('')+`</div></details>`;
+    }
+    wrap.innerHTML=htmlParc;
     wrap.querySelectorAll('[data-toggle-parc]').forEach(b=>{ b.onclick=()=>{ const t=document.getElementById('parc-tab-'+b.dataset.toggleParc); if(!t) return; const escondido=t.style.display==='none'; t.style.display=escondido?'':'none'; b.textContent=escondido?'Esconder parcelas ▴':`Ver todas as ${b.dataset.n} parcelas ▾`; }; });
     wrap.querySelectorAll('[data-acao]').forEach(b=>{
       b.onclick=()=>{ const c=dados.contas.find(x=>x.id===Number(b.dataset.conta)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(b.dataset.parc)); if(!p) return;
