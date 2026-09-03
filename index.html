@@ -221,6 +221,28 @@
     .cards3{grid-template-columns:1fr;}
     .hd-sub{display:none;}
   }
+  /* ===== Blocos recolhíveis (detalhes) ===== */
+  details.det>summary{cursor:pointer;list-style:none;font-family:"Nunito",sans-serif;font-weight:800;font-size:1rem;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;color:var(--ink);}
+  details.det>summary::-webkit-details-marker{display:none;}
+  details.det>summary::after{content:"▾";color:var(--ink-3);font-size:.9rem;margin-left:auto;transition:transform .2s;}
+  details.det[open]>summary::after{transform:rotate(180deg);}
+  details.det[open]>summary{margin-bottom:14px;}
+  details.det-inline{margin-top:14px;border-top:1px solid var(--line);padding-top:11px;}
+  details.det-inline>summary{cursor:pointer;list-style:none;color:var(--brand);font-weight:700;font-size:.85rem;display:inline-flex;align-items:center;gap:6px;}
+  details.det-inline>summary::-webkit-details-marker{display:none;}
+  details.det-inline>summary::after{content:"▾";color:var(--ink-3);transition:transform .2s;}
+  details.det-inline[open]>summary::after{transform:rotate(180deg);}
+  details.det-inline .extrato{margin-top:12px;}
+
+  /* ===== Minhas categorias ===== */
+  .form-cat{grid-template-columns:1fr auto;}
+  .chips-cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .chip-cat{display:inline-flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:7px 9px 7px 12px;font-size:.85rem;font-weight:600;color:var(--ink);}
+  .chip-cat .dotc{width:9px;height:9px;border-radius:50%;flex:none;}
+  .chip-cat.def{color:var(--ink-2);}
+  .chip-cat .rm{background:var(--neg-bg);color:var(--neg);border:1px solid var(--neg-bd);border-radius:50%;width:19px;height:19px;font-size:.78rem;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+  .chip-cat .rm:hover{background:var(--neg);color:#fff;}
+
   /* ===== Cartão: carteira de limite ===== */
   .cc-wallet{background:linear-gradient(140deg,#7C4FE0,#9d6bf0);border-radius:14px;padding:15px 16px;color:#fff;margin-top:8px;box-shadow:var(--shadow-sm);}
   .cc-cap{font-size:.78rem;font-weight:700;opacity:.92;display:flex;align-items:center;gap:5px;}
@@ -278,7 +300,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v9</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v11</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -324,34 +346,49 @@
       </div>
       <div class="prev-side"><small>Limite total dos cartões</small><div class="prev-v" id="cr-limite" style="color:var(--ink-2)">R$ 0,00</div></div>
     </div>
+    <!-- O que precisa de atenção (sempre visível) -->
     <div class="painel">
-      <h2>📂 Para onde foi o dinheiro <span class="prog" style="font-weight:500;">(por tipo)</span></h2>
-      <div id="porTipo"></div>
-      <div class="vazio" id="tipoVazio">Nada gasto neste período ainda.</div>
-    </div>
-    <div class="painel" id="painelCategorias">
-      <h2>🏷️ Gastos por categoria <span class="prog" style="font-weight:500;">(no período)</span></h2>
-      <div id="barras"></div>
-      <div class="vazio" id="catVazio">Sem despesas categorizadas neste período ainda.</div>
-    </div>
-    <div class="painel">
-      <h2>💳 Contas a acompanhar <span class="prog" style="font-weight:500;margin-left:2px;">(mês atual)</span></h2>
+      <h2>📌 Contas do mês <span class="prog" style="font-weight:500;margin-left:2px;">o que precisa de atenção</span></h2>
       <div class="cards3">
-        <div class="mini m-pos"><small>Contas pagas</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
-        <div class="mini m-warn"><small>Contas a vencer</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
-        <div class="mini m-neg"><small>Contas atrasadas</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
-      </div>
-      <div class="extrato">
-        <div class="ex-linha"><span>Recebido no mês</span><span class="verde num" id="ex-receb">R$ 0,00</span></div>
-        <div class="ex-linha"><span>− Gastos do dia a dia</span><span class="vermelho num" id="ex-dia">R$ 0,00</span></div>
-        <div class="ex-linha"><span>− Contas já pagas</span><span class="vermelho num" id="ex-pagas">R$ 0,00</span></div>
-        <div class="ex-linha"><span>− Contas a vencer (ainda este mês)</span><span class="amarelo num" id="ex-vencer">R$ 0,00</span></div>
-        <div class="ex-linha ex-total"><span>= Saldo previsto do mês</span><span class="num" id="p-saldo">R$ 0,00</span></div>
-        <div class="ex-obs">💡 Total previsto de gastos no mês: <strong id="p-total">R$ 0,00</strong> — soma do dia a dia + contas pagas + contas a vencer. As contas <em>atrasadas</em> de meses anteriores ficam de fora deste cálculo do mês.</div>
+        <div class="mini m-warn"><small>A vencer</small><div class="v amarelo" id="s-apagar">R$ 0,00</div><div class="q" id="s-apagar-q">0 conta(s)</div></div>
+        <div class="mini m-neg"><small>Atrasadas</small><div class="v vermelho" id="s-atras">R$ 0,00</div><div class="q" id="s-atras-q">0 conta(s)</div></div>
+        <div class="mini m-pos"><small>Já pagas</small><div class="v verde" id="s-pago">R$ 0,00</div><div class="q" id="s-pago-q">0 conta(s)</div></div>
       </div>
       <div id="listaSituacao" style="margin-top:14px;"></div>
       <div class="vazio" id="situacaoVazio">Nenhuma conta a acompanhar ainda. Cadastre contas fixas, variáveis ou parceladas. 👍</div>
+      <details class="det-inline">
+        <summary>Ver saldo previsto do mês</summary>
+        <div class="extrato">
+          <div class="ex-linha"><span>Recebido no mês</span><span class="verde num" id="ex-receb">R$ 0,00</span></div>
+          <div class="ex-linha"><span>− Gastos do dia a dia</span><span class="vermelho num" id="ex-dia">R$ 0,00</span></div>
+          <div class="ex-linha"><span>− Contas já pagas</span><span class="vermelho num" id="ex-pagas">R$ 0,00</span></div>
+          <div class="ex-linha"><span>− Contas a vencer (ainda este mês)</span><span class="amarelo num" id="ex-vencer">R$ 0,00</span></div>
+          <div class="ex-linha ex-total"><span>= Saldo previsto do mês</span><span class="num" id="p-saldo">R$ 0,00</span></div>
+          <div class="ex-obs">💡 Total previsto de gastos no mês: <strong id="p-total">R$ 0,00</strong> — dia a dia + contas pagas + a vencer. Atrasadas de meses anteriores ficam de fora.</div>
+        </div>
+      </details>
     </div>
+
+    <!-- Detalhes (abrem só se você quiser) -->
+    <details class="painel det">
+      <summary><span>📂 Para onde foi o dinheiro <span class="prog" style="font-weight:500;">(por tipo)</span></span></summary>
+      <div id="porTipo"></div>
+      <div class="vazio" id="tipoVazio">Nada gasto neste período ainda.</div>
+    </details>
+    <details class="painel det" id="painelCategorias">
+      <summary><span>🏷️ Gastos por categoria <span class="prog" style="font-weight:500;">(no período)</span></span></summary>
+      <div id="barras"></div>
+      <div class="vazio" id="catVazio">Sem despesas categorizadas neste período ainda.</div>
+    </details>
+    <details class="painel det" id="painelMinhasCats">
+      <summary><span>🏷️ Minhas categorias</span></summary>
+      <form id="formCategoria" class="form-cat" style="margin-top:4px">
+        <div class="campo"><label>Nova categoria</label><input id="novaCat" placeholder="Ex: Pets, Academia, Assinaturas..." maxlength="30" /></div>
+        <button type="submit" class="add">＋ Adicionar</button>
+      </form>
+      <div class="dica">Crie suas próprias categorias. Elas ficam disponíveis em todos os lançamentos e aparecem aqui. Toque no ✕ pra remover uma que você criou.</div>
+      <div id="chipsCats" class="chips-cats"></div>
+    </details>
   </section>
 
   <!-- CONTAS FIXAS -->
@@ -658,6 +695,33 @@
     const dl=document.getElementById('cats'); if(!dl) return;
     dl.innerHTML=categoriasUsadas().map(c=>`<option>${String(c).replace(/"/g,'&quot;')}</option>`).join('');
   }
+  // ===== Minhas categorias =====
+  function corCategoria(nome){
+    const cores=['#0FA877','#F0603D','#8354E6','#2E7DE0','#E0930F','#E5533B','#0B8B60'];
+    let h=0; for(let i=0;i<nome.length;i++) h=(h*31+nome.charCodeAt(i))>>>0;
+    return cores[h%cores.length];
+  }
+  function renderCategoriasChips(){
+    const box=document.getElementById('chipsCats'); if(!box) return;
+    const custom=new Set(dados.categorias||[]);
+    box.innerHTML=categoriasUsadas().map(c=>{
+      const rem = custom.has(c) && !CATS_PADRAO.includes(c);
+      const safe=String(c).replace(/"/g,'&quot;');
+      return `<span class="chip-cat ${rem?'':'def'}"><span class="dotc" style="background:${corCategoria(c)}"></span>${c}${rem?`<button class="rm" data-rmcat="${safe}" title="Remover">✕</button>`:''}</span>`;
+    }).join('');
+    box.querySelectorAll('[data-rmcat]').forEach(b=>{ b.onclick=()=>{
+      const nome=b.dataset.rmcat;
+      dados.categorias=(dados.categorias||[]).filter(x=>x!==nome);
+      salvar(); atualizarTudo();
+    };});
+  }
+  document.getElementById('formCategoria').onsubmit=(e)=>{
+    e.preventDefault();
+    const inp=document.getElementById('novaCat'); const v=(inp.value||'').trim();
+    if(!v) return;
+    addCategoria(v); inp.value='';
+    salvar(); atualizarTudo();
+  };
 
   // ===== Resumo =====
   function renderResumo(){
@@ -1362,7 +1426,7 @@
   document.getElementById('ccSalvar').onclick=salvarCartaoModal;
   document.getElementById('ccOverlay').onclick=(e)=>{ if(e.target.id==='ccOverlay') fecharCartaoModal(); };
 
-  function atualizarTudo(){ refreshCategorias(); atualizarFiltroMeses(); renderResumo(); renderFixas(); renderVariaveis(); renderContas(); renderCartoes(); renderDia(); renderCaixinhas(); renderRelatorios(); }
+  function atualizarTudo(){ refreshCategorias(); renderCategoriasChips(); atualizarFiltroMeses(); renderResumo(); renderFixas(); renderVariaveis(); renderContas(); renderCartoes(); renderDia(); renderCaixinhas(); renderRelatorios(); }
 
   // ===== Formulários =====
   document.getElementById('formDia').onsubmit=(e)=>{
