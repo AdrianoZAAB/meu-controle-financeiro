@@ -278,7 +278,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v8</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v9</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -424,7 +424,7 @@
         <div class="campo"><label>Disponível agora (opcional)</label><input id="cc-disp" type="number" step="0.01" min="0" placeholder="0,00" /></div>
         <button type="submit" class="add">Criar</button>
       </form>
-      <div class="dica">Controle o <strong>limite disponível</strong> do cartão. Ao pagar a fatura, você informa o valor pago e o <strong>crédito liberado</strong> — o disponível sobe. Ao usar o cartão, o disponível desce. Isso fica <strong>separado do Resumo</strong> (não conta como despesa), mas o total disponível aparece lá no painel pra você usar como referência. 💳</div>
+      <div class="dica">O cartão é a sua <strong>carteira de limite disponível</strong>. Ao <strong>pagar a fatura</strong>, você informa o valor pago e o <strong>crédito liberado</strong> (pode ser menor) — o disponível sobe. Ao <strong>usar o cartão</strong>, o disponível desce e o valor entra como <strong>gasto do mês</strong> na categoria escolhida. Pagar a fatura <strong>não</strong> conta como gasto novo (só devolve limite), pra não contar duas vezes. 💳</div>
     </div>
     <div class="painel">
       <h2>Seus cartões</h2>
@@ -531,6 +531,17 @@
     <div class="ed-acoes">
       <button id="edCancelar" class="sec">Cancelar</button>
       <button id="edSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ccOverlay" style="display:none">
+  <div class="ed-box">
+    <h2 id="ccTitulo">Cartão</h2>
+    <div id="ccCampos"></div>
+    <div class="ed-acoes">
+      <button id="ccCancelar" class="sec">Cancelar</button>
+      <button id="ccSalvar">Salvar</button>
     </div>
   </div>
 </div>
@@ -655,7 +666,7 @@
     const noMes=(iso)=> todos || mesDe(iso)===filtro;
     const porCat={};
     let receitas=0, despesas=0;
-    let tDia=0, tFixa=0, tVar=0, tParc=0;
+    let tDia=0, tFixa=0, tVar=0, tParc=0, tCartao=0;
     dados.lancamentos.forEach(l=>{
       if(!noMes(l.data)) return;
       if(l.tipo==='receita') receitas+=l.valor;
@@ -672,6 +683,11 @@
       const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
       if(todos||mAttr===filtro){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ despesas+=val; tVar+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } }
     }));
+    (dados.cartoes||[]).forEach(ct=>(ct.movimentos||[]).forEach(m=>{
+      if(m.tipo!=='uso' || !noMes(m.data)) return;
+      despesas+=m.valor; tCartao+=m.valor;
+      const cat=m.categoria||'Cartão'; porCat[cat]=(porCat[cat]||0)+m.valor;
+    }));
     const saldo=receitas-despesas;
     const suf = todos ? ' (todos)' : ' no mês';
     document.getElementById('lbl-receitas').textContent='Recebido'+suf;
@@ -682,7 +698,7 @@
     const se=document.getElementById('c-saldo'); se.textContent=brl(saldo); se.className='valor '+(saldo>=0?'azul':'vermelho');
 
     // Para onde foi o dinheiro (por tipo)
-    const tipos=[{nome:'🛒 Dia a dia',v:tDia},{nome:'📌 Contas fixas',v:tFixa},{nome:'🔌 Variáveis',v:tVar},{nome:'📅 Parceladas',v:tParc}].filter(t=>t.v>0).sort((a,b)=>b.v-a.v);
+    const tipos=[{nome:'🛒 Dia a dia',v:tDia},{nome:'📌 Contas fixas',v:tFixa},{nome:'🔌 Variáveis',v:tVar},{nome:'📅 Parceladas',v:tParc},{nome:'💳 Cartão',v:tCartao}].filter(t=>t.v>0).sort((a,b)=>b.v-a.v);
     const ptEl=document.getElementById('porTipo'), tipoVazio=document.getElementById('tipoVazio');
     if(tipos.length){ tipoVazio.style.display='none'; const maxT=Math.max(...tipos.map(t=>t.v));
       ptEl.innerHTML=tipos.map(t=>{ const pct=despesas>0?(t.v/despesas*100):0; return `<div class="barra-linha"><div class="barra-nome">${t.nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(t.v/maxT*100).toFixed(0)}%"></div></div><div class="barra-val num">${brl(t.v)}<small>${pct.toFixed(0)}%</small></div></div>`; }).join('');
@@ -1099,6 +1115,7 @@
     dados.contas.forEach(c=>c.parcelas.forEach(p=>{ if(p.pago){ const m=maxMes(mesDe(p.vencimento),mesDe(p.pagoEm||p.vencimento)); if(m===mes){ desp+=p.valor; porCat[c.categoria]=(porCat[c.categoria]||0)+p.valor; } } }));
     dados.fixas.forEach(f=>Object.entries(f.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes){ const v=(pg&&pg.valor!=null)?pg.valor:f.valor; desp+=v; porCat[f.categoria]=(porCat[f.categoria]||0)+v; } }));
     dados.variaveis.forEach(v=>Object.entries(v.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ desp+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } } }));
+    (dados.cartoes||[]).forEach(ct=>(ct.movimentos||[]).forEach(mo=>{ if(mo.tipo==='uso' && mesDe(mo.data)===mes){ desp+=mo.valor; const c=mo.categoria||'Cartão'; porCat[c]=(porCat[c]||0)+mo.valor; } }));
     return {rec, desp, porCat};
   }
   function ultimosMeses(n){ let [a,m]=mesDe(hojeISO()).split('-').map(Number); const arr=[]; for(let i=0;i<n;i++){ arr.unshift(a+'-'+String(m).padStart(2,'0')); m--; if(m<1){m=12;a--;} } return arr; }
@@ -1245,7 +1262,7 @@
       const hist = movs.length ? `<div id="cc-hist-${ct.id}" style="display:none;margin-top:10px">`+movs.map(m=>{
         let desc,sinal,cor,val;
         if(m.tipo==='fatura'){ desc=`Fatura paga ${brl(m.valor)} · liberou crédito`; sinal='+'; cor='verde'; val=m.liberado||0; }
-        else if(m.tipo==='uso'){ desc=`Usei o cartão${m.obs?(' · '+m.obs):''}`; sinal='−'; cor='vermelho'; val=m.valor; }
+        else if(m.tipo==='uso'){ desc=`Usei o cartão${m.categoria?(' · '+m.categoria):''}${m.obs?(' · '+m.obs):''}`; sinal='−'; cor='vermelho'; val=m.valor; }
         else { desc='Ajuste do disponível'; sinal=''; cor='azul'; val=m.valor; }
         return `<div class="alerta" style="padding:8px 12px"><span>${fmtData(m.data)} · ${desc}</span><span class="${cor} num" style="font-weight:700">${sinal?sinal+' ':''}${brl(val)}</span></div>`;
       }).join('')+`</div>` : '';
@@ -1273,32 +1290,9 @@
     const box=document.getElementById('boxCredito');
     if(dados.cartoes.length){ box.style.display='flex'; document.getElementById('cr-disponivel').textContent=brl(totalDisp); document.getElementById('cr-detalhe').textContent='em '+dados.cartoes.length+' cartão(ões)'; document.getElementById('cr-limite').textContent=totalLim>0?brl(totalLim):'—'; }
     else box.style.display='none';
-    wrap.querySelectorAll('[data-cc-fatura]').forEach(b=>{ b.onclick=()=>{
-      const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccFatura)); if(!ct) return;
-      const pagoStr=prompt(`Quanto você PAGOU da fatura do ${ct.nome}? (R$)`); if(pagoStr===null) return;
-      const pago=parseValorBR(pagoStr); if(pago===null||pago<=0) return;
-      const libStr=prompt(`Quanto de crédito FOI LIBERADO com esse pagamento? (R$)`); if(libStr===null) return;
-      const lib=parseValorBR(libStr); if(lib===null||lib<0) return;
-      ct.disponivel=(ct.disponivel||0)+lib;
-      ct.movimentos.push({id:Date.now(),tipo:'fatura',valor:pago,liberado:lib,data:hojeISO()});
-      salvar(); atualizarTudo();
-    };});
-    wrap.querySelectorAll('[data-cc-uso]').forEach(b=>{ b.onclick=()=>{
-      const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccUso)); if(!ct) return;
-      const s=prompt(`Quanto você usou do ${ct.nome} agora? (R$)`); if(s===null) return;
-      const v=parseValorBR(s); if(v===null||v<=0) return;
-      const obs=(prompt('Foi pra pagar o quê? (opcional)')||'').trim();
-      ct.disponivel=(ct.disponivel||0)-v;
-      ct.movimentos.push({id:Date.now(),tipo:'uso',valor:v,obs,data:hojeISO()});
-      salvar(); atualizarTudo();
-    };});
-    wrap.querySelectorAll('[data-cc-ajuste]').forEach(b=>{ b.onclick=()=>{
-      const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccAjuste)); if(!ct) return;
-      const s=prompt(`Qual o disponível atual do ${ct.nome}? (R$)`, String(ct.disponivel||0)); if(s===null) return;
-      const v=parseValorBR(s); if(v===null||v<0) return;
-      ct.disponivel=v; ct.movimentos.push({id:Date.now(),tipo:'ajuste',valor:v,data:hojeISO()});
-      salvar(); atualizarTudo();
-    };});
+    wrap.querySelectorAll('[data-cc-fatura]').forEach(b=>{ b.onclick=()=>{ const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccFatura)); if(ct) abrirCartaoModal('fatura',ct); };});
+    wrap.querySelectorAll('[data-cc-uso]').forEach(b=>{ b.onclick=()=>{ const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccUso)); if(ct) abrirCartaoModal('uso',ct); };});
+    wrap.querySelectorAll('[data-cc-ajuste]').forEach(b=>{ b.onclick=()=>{ const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccAjuste)); if(ct) abrirCartaoModal('ajuste',ct); };});
     wrap.querySelectorAll('[data-cc-hist]').forEach(b=>{ b.onclick=()=>{ const el=document.getElementById('cc-hist-'+b.dataset.ccHist); if(el) el.style.display=el.style.display==='none'?'block':'none'; };});
     wrap.querySelectorAll('[data-cc-del]').forEach(b=>{ b.onclick=()=>{ const ct=dados.cartoes.find(x=>x.id===Number(b.dataset.ccDel)); if(!ct) return; if(!confirm(`Excluir o cartão "${ct.nome}"? O histórico dele será apagado.`)) return; dados.cartoes=dados.cartoes.filter(x=>x.id!==Number(b.dataset.ccDel)); salvar(); atualizarTudo(); };});
     wrap.querySelectorAll('[data-ed-cc]').forEach(b=>{ b.onclick=()=>{ const o=dados.cartoes.find(x=>x.id===Number(b.dataset.edCc)); if(o) abrirEd('cartao',o); };});
@@ -1311,6 +1305,62 @@
     dados.cartoes.push({ id:Date.now(), nome, limite, disponivel:disp, movimentos:[] });
     salvar(); e.target.reset(); atualizarTudo();
   };
+
+  // ===== Modal do cartão (fatura / uso / ajuste) =====
+  let ccCtx=null;
+  function abrirCartaoModal(tipo, ct){
+    ccCtx={tipo, ctId:ct.id};
+    let titulo, html;
+    if(tipo==='fatura'){
+      titulo='🧾 Paguei a fatura — '+ct.nome;
+      html=`<div class="ed-field"><label>Quanto você pagou da fatura? (R$)</label><input id="cc-pago" type="number" step="0.01" min="0" placeholder="0,00"></div>
+        <div class="ed-field"><label>Quanto de crédito foi liberado? (R$)</label><input id="cc-lib" type="number" step="0.01" min="0" placeholder="0,00"></div>
+        <div class="dica" style="margin-top:2px">Às vezes libera menos do que você pagou — informe o valor que voltou pro seu limite disponível. 💳</div>`;
+    } else if(tipo==='uso'){
+      titulo='🛒 Usei o cartão — '+ct.nome;
+      html=`<div class="ed-field"><label>Quanto você usou? (R$)</label><input id="cc-uso-val" type="number" step="0.01" min="0" placeholder="0,00"></div>
+        <div class="ed-field"><label>Categoria</label><input id="cc-uso-cat" list="cats" placeholder="Ex: Mercado"></div>
+        <div class="ed-field"><label>Descrição (opcional)</label><input id="cc-uso-obs" placeholder="Foi pra pagar o quê?"></div>
+        <div class="dica" style="margin-top:2px">Desce do disponível e entra como <strong>gasto do mês</strong> na categoria escolhida.</div>`;
+    } else {
+      titulo='✏️ Ajustar disponível — '+ct.nome;
+      html=`<div class="ed-field"><label>Disponível atual do cartão (R$)</label><input id="cc-aj-val" type="number" step="0.01" min="0" value="${ct.disponivel||0}"></div>
+        <div class="dica" style="margin-top:2px">Só corrige o valor disponível. Não conta como gasto.</div>`;
+    }
+    document.getElementById('ccTitulo').textContent=titulo;
+    document.getElementById('ccCampos').innerHTML=html;
+    document.getElementById('ccOverlay').style.display='flex';
+    const first=document.querySelector('#ccCampos input'); if(first) setTimeout(()=>first.focus(),60);
+  }
+  function fecharCartaoModal(){ document.getElementById('ccOverlay').style.display='none'; ccCtx=null; }
+  function salvarCartaoModal(){
+    if(!ccCtx) return;
+    const ct=dados.cartoes.find(x=>x.id===ccCtx.ctId); if(!ct){ fecharCartaoModal(); return; }
+    if(ccCtx.tipo==='fatura'){
+      const pago=parseValorBR(document.getElementById('cc-pago').value);
+      if(pago===null||pago<=0){ alert('Informe quanto você pagou da fatura.'); return; }
+      const libRaw=parseValorBR(document.getElementById('cc-lib').value);
+      const liberado=(libRaw===null||libRaw<0)?0:libRaw;
+      ct.disponivel=(ct.disponivel||0)+liberado;
+      ct.movimentos.push({id:Date.now(),tipo:'fatura',valor:pago,liberado,data:hojeISO()});
+    } else if(ccCtx.tipo==='uso'){
+      const v=parseValorBR(document.getElementById('cc-uso-val').value);
+      if(v===null||v<=0){ alert('Informe o valor que você usou.'); return; }
+      const cat=(document.getElementById('cc-uso-cat').value||'').trim()||'Cartão';
+      addCategoria(cat);
+      const obs=(document.getElementById('cc-uso-obs').value||'').trim();
+      ct.disponivel=(ct.disponivel||0)-v;
+      ct.movimentos.push({id:Date.now(),tipo:'uso',valor:v,categoria:cat,obs,data:hojeISO()});
+    } else {
+      const v=parseValorBR(document.getElementById('cc-aj-val').value);
+      if(v===null||v<0){ alert('Informe o disponível atual.'); return; }
+      ct.disponivel=v; ct.movimentos.push({id:Date.now(),tipo:'ajuste',valor:v,data:hojeISO()});
+    }
+    salvar(); fecharCartaoModal(); atualizarTudo();
+  }
+  document.getElementById('ccCancelar').onclick=fecharCartaoModal;
+  document.getElementById('ccSalvar').onclick=salvarCartaoModal;
+  document.getElementById('ccOverlay').onclick=(e)=>{ if(e.target.id==='ccOverlay') fecharCartaoModal(); };
 
   function atualizarTudo(){ refreshCategorias(); atualizarFiltroMeses(); renderResumo(); renderFixas(); renderVariaveis(); renderContas(); renderCartoes(); renderDia(); renderCaixinhas(); renderRelatorios(); }
 
