@@ -221,6 +221,15 @@
     .cards3{grid-template-columns:1fr;}
     .hd-sub{display:none;}
   }
+  /* ===== Parcela em destaque (aba Parceladas) ===== */
+  .parc-destaque{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin:8px 0 2px;}
+  /* ===== Devo por categoria: detalhe ao clicar ===== */
+  .devo-row{cursor:pointer;border-radius:8px;padding:2px 5px;margin:0 -5px 11px;}
+  .devo-row:hover{background:var(--surface-2);}
+  .devo-det{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:2px 13px;margin:-6px 0 12px;}
+  .devo-item{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:.86rem;}
+  .devo-item:last-child{border-bottom:none;}
+
   /* ===== Blocos recolhíveis (detalhes) ===== */
   details.det>summary{cursor:pointer;list-style:none;font-family:"Nunito",sans-serif;font-weight:800;font-size:1rem;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;color:var(--ink);}
   details.det>summary::-webkit-details-marker{display:none;}
@@ -300,7 +309,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v13</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v14</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -370,7 +379,7 @@
     </div>
 
     <details class="painel det" open>
-      <summary><span>💰 O que ainda devo <span class="prog" style="font-weight:500;">(por categoria)</span></span></summary>
+      <summary><span>💰 O que ainda devo <span class="prog" style="font-weight:500;">(por categoria · toque pra ver as contas)</span></span></summary>
       <div id="devoCategoria"></div>
       <div class="vazio" id="devoVazio">Nada a pagar por enquanto. 🎉</div>
     </details>
@@ -851,8 +860,14 @@
       if(devoEntries.length){
         devoVazio.style.display='none';
         const maxD=Math.max(...devoEntries.map(e=>e[1])); const totalD=devoEntries.reduce((s,e)=>s+e[1],0);
-        devoEl.innerHTML=devoEntries.map(([nome,val])=>{ const pct=totalD>0?(val/totalD*100):0; return `<div class="barra-linha"><div class="barra-nome">${nome}</div><div class="barra-fundo"><div class="barra-fill" style="width:${(val/maxD*100).toFixed(0)}%;background:linear-gradient(90deg,var(--warn),var(--neg))"></div></div><div class="barra-val num">${brl(val)}<small>${pct.toFixed(0)}%</small></div></div>`; }).join('')
+        devoEl.innerHTML=devoEntries.map(([nome,val],i)=>{
+          const pct=totalD>0?(val/totalD*100):0;
+          const itens=[...aPagar,...atrasadas].filter(x=>!x.semValor && (x.categoria||'Outros')===nome).sort((a,b)=>a.venc.localeCompare(b.venc));
+          const det=itens.map(x=>`<div class="devo-item"><span>${x.nome} <span class="prog">· ${fmtData(x.venc)}</span></span><span class="num vermelho" style="font-weight:700">${brl(x.valor)}</span></div>`).join('');
+          return `<div class="barra-linha devo-row" data-devoidx="${i}"><div class="barra-nome">${nome} ▾</div><div class="barra-fundo"><div class="barra-fill" style="width:${(val/maxD*100).toFixed(0)}%;background:linear-gradient(90deg,var(--warn),var(--neg))"></div></div><div class="barra-val num">${brl(val)}<small>${pct.toFixed(0)}%</small></div></div><div class="devo-det" id="devo-det-${i}" style="display:none">${det}</div>`;
+        }).join('')
           + `<div class="ex-linha ex-total" style="border-radius:12px;margin-top:8px;padding:12px 16px"><span>Total que ainda devo</span><span class="num vermelho">${brl(totalD)}</span></div>`;
+        devoEl.querySelectorAll('[data-devoidx]').forEach(r=>{ r.onclick=()=>{ const d=document.getElementById('devo-det-'+r.dataset.devoidx); if(d) d.style.display=d.style.display==='none'?'block':'none'; }; });
       } else { devoEl.innerHTML=''; devoVazio.style.display='block'; }
     }
 
@@ -1066,14 +1081,29 @@
         const acao=p.pago?`<button class="btn-mini" data-conta="${c.id}" data-parc="${p.n}" data-acao="desmarcar">Desfazer</button>`:`<button class="btn-mini pagar" data-conta="${c.id}" data-parc="${p.n}" data-acao="pagar">Marcar paga</button>`;
         return `<tr><td>${rotulo}</td><td>${fmtData(p.vencimento)}</td><td><span class="tag ${cls}">${status}</span></td><td style="text-align:right" class="num">${brl(p.valor)}</td><td style="text-align:right;white-space:nowrap">${acao} <button class="ed-btn" data-ed-parc="${c.id}_${p.n}" title="Editar parcela">✎</button></td></tr>`;
       }).join('');
-      const many=total>6;
-      const prox=c.parcelas.find(p=>!p.pago);
-      const proxTxt = prox ? `Próxima: ${total>1?('parcela '+prox.n+'/'+total):'pagamento'} em ${fmtData(prox.vencimento)} · ${brl(prox.valor)}` : '✅ Tudo pago!';
-      const resumoLinha = many ? `<div style="margin:8px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="prog">${proxTxt}</span><button class="btn-mini" data-toggle-parc="${c.id}" data-n="${total}">Ver as ${total} parcelas ▾</button></div>` : '';
-      const tableStyle = many ? ' style="display:none"' : '';
-      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${resumoLinha}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
+      const mesAt=mesDe(hoje);
+      const naoPagas=c.parcelas.filter(p=>!p.pago);
+      const atrasP=naoPagas.filter(p=>mesDe(p.vencimento)<mesAt).sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
+      const doMes=naoPagas.find(p=>mesDe(p.vencimento)===mesAt);
+      const relevante = atrasP[0] || doMes || [...naoPagas].sort((a,b)=>a.vencimento.localeCompare(b.vencimento))[0] || null;
+      const colapsa = total>1;
+      let destaque='';
+      if(colapsa){
+        if(relevante){
+          const dias=diasEntre(hoje,relevante.vencimento);
+          const vencida = mesDe(relevante.vencimento)<mesAt || dias<0;
+          const quando = dias<0?`venceu há ${Math.abs(dias)}d` : (dias===0?'vence hoje':`vence em ${dias}d`);
+          const restam = naoPagas.length-1;
+          destaque=`<div class="parc-destaque"><div><strong>Parcela ${relevante.n}/${total}</strong> <span class="tag ${vencida?'vencida':'pendente'}">${vencida?'Vencida':'Pendente'}</span><div class="prog" style="margin-top:3px">${fmtData(relevante.vencimento)} · ${quando}${restam>0?` · faltam ${restam}`:''}</div></div><div style="display:flex;align-items:center;gap:9px;white-space:nowrap"><span class="num" style="font-weight:750">${brl(relevante.valor)}</span><button class="btn-mini pagar" data-conta="${c.id}" data-parc="${relevante.n}" data-acao="pagar">Marcar paga</button></div></div>`;
+        } else {
+          destaque=`<div class="parc-destaque"><span class="verde" style="font-weight:700">✅ Tudo pago!</span></div>`;
+        }
+      }
+      const toggle = colapsa ? `<button class="btn-mini" data-toggle-parc="${c.id}" data-n="${total}" style="margin-top:2px">Ver todas as ${total} parcelas ▾</button>` : '';
+      const tableStyle = colapsa ? ' style="display:none;margin-top:8px"' : '';
+      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${destaque}${toggle}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
     }).join('');
-    wrap.querySelectorAll('[data-toggle-parc]').forEach(b=>{ b.onclick=()=>{ const t=document.getElementById('parc-tab-'+b.dataset.toggleParc); if(!t) return; const escondido=t.style.display==='none'; t.style.display=escondido?'':'none'; b.textContent=escondido?'Esconder parcelas ▴':`Ver as ${b.dataset.n} parcelas ▾`; }; });
+    wrap.querySelectorAll('[data-toggle-parc]').forEach(b=>{ b.onclick=()=>{ const t=document.getElementById('parc-tab-'+b.dataset.toggleParc); if(!t) return; const escondido=t.style.display==='none'; t.style.display=escondido?'':'none'; b.textContent=escondido?'Esconder parcelas ▴':`Ver todas as ${b.dataset.n} parcelas ▾`; }; });
     wrap.querySelectorAll('[data-acao]').forEach(b=>{
       b.onclick=()=>{ const c=dados.contas.find(x=>x.id===Number(b.dataset.conta)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(b.dataset.parc)); if(!p) return;
         if(b.dataset.acao==='pagar'){ p.pago=true; p.pagoEm=hojeISO(); } else { p.pago=false; p.pagoEm=null; } salvar(); atualizarTudo(); };
