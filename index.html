@@ -309,7 +309,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v15</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v16</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -760,7 +760,7 @@
     }));
     dados.variaveis.forEach(v=>Object.entries(v.pagamentos||{}).forEach(([ref,pg])=>{
       const mAttr=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref);
-      if(todos||mAttr===filtro){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ despesas+=val; tVar+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } }
+      if((todos||mAttr===filtro) && pg && pg.pago!==false){ const val=(pg.valor!=null)?pg.valor:0; if(val>0){ despesas+=val; tVar+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } }
     }));
     (dados.cartoes||[]).forEach(ct=>(ct.movimentos||[]).forEach(m=>{
       if(m.tipo!=='uso' || !noMes(m.data)) return;
@@ -830,7 +830,14 @@
     });
     dados.variaveis.forEach(v=>{
       Object.entries(v.pagamentos).forEach(([ref,pg])=>{
-        if(ref===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:(pg&&pg.valor!=null?pg.valor:0),venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
+        const pago = pg && pg.pago!==false;   // sem o campo pago = pago (compatível com dados antigos)
+        const val = (pg && pg.valor!=null) ? pg.valor : 0;
+        if(pago){
+          if(ref===mesAtual) pagas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
+        } else {
+          if(ref===mesAtual) aPagar.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,categoria:v.categoria});
+          else if(ref<mesAtual) atrasadas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),ref:ref,vId:v.id,mesRef:ref,categoria:v.categoria});
+        }
       });
       let m=v.desde||mesAtual; let guarda=0;
       while(m<mesAtual && guarda<600){ if(!v.pagamentos[m]) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m,categoria:v.categoria}); m=proxMes(m); guarda++; }
@@ -904,7 +911,9 @@
       } else if(x.kind==='variavel'){
         acao = paga
           ? `<button class="btn-mini item-pagar" data-act="desfazer" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Desfazer</button>`
-          : `<button class="btn-mini pagar item-pagar" data-act="pagar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Lançar valor</button>`;
+          : (x.semValor
+             ? `<button class="btn-mini item-pagar" data-act="lancar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Lançar valor</button>`
+             : `<button class="btn-mini pagar item-pagar" data-act="pagar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Marcar paga</button>`);
       } else {
         acao = paga
           ? `<button class="btn-mini item-pagar" data-act="desfazer" data-pk="fixa" data-f="${x.fId}" data-mes="${x.mesRef}">Desfazer</button>`
@@ -931,12 +940,15 @@
         } else if(pk==='variavel'){
           const v=dados.variaveis.find(x=>x.id===Number(b.dataset.v)); if(!v) return;
           const mes=b.dataset.mes;
-          if(act==='pagar'){
+          if(act==='lancar'){
             const entrada=prompt(`Qual o valor de "${v.descricao}" em ${nomeMes(mes)}? (R$)`);
             if(entrada===null) return;
             let val=parseFloat(String(entrada).replace('.','').replace(',','.')); if(isNaN(val)||val<=0) return;
-            v.pagamentos[mes]={data:hojeISO(),valor:Math.round(val*100)/100};
-          } else { delete v.pagamentos[mes]; }
+            v.pagamentos[mes]={data:hojeISO(),valor:Math.round(val*100)/100,pago:false};
+          } else if(act==='pagar'){
+            if(v.pagamentos[mes] && v.pagamentos[mes].valor!=null){ v.pagamentos[mes].pago=true; if(!v.pagamentos[mes].data) v.pagamentos[mes].data=hojeISO(); }
+            else { const entrada=prompt(`Qual o valor pago de "${v.descricao}" em ${nomeMes(mes)}? (R$)`); if(entrada===null) return; let val=parseFloat(String(entrada).replace('.','').replace(',','.')); if(isNaN(val)||val<=0) return; v.pagamentos[mes]={data:hojeISO(),valor:Math.round(val*100)/100,pago:true}; }
+          } else { if(v.pagamentos[mes]) v.pagamentos[mes].pago=false; }
         } else {
           const f=dados.fixas.find(x=>x.id===Number(b.dataset.f)); if(!f) return;
           const mes=b.dataset.mes;
@@ -1012,13 +1024,15 @@
     wrap.innerHTML=dados.variaveis.map(v=>{
       const venc=vencFixaNoMes(v.dia,mesAtual);
       const pg=v.pagamentos[mesAtual];
-      let status,cls,valorMostrar;
-      if(pg){ status='Lançada'; cls='pago'; valorMostrar=brl(pg.valor!=null?pg.valor:0); }
-      else if(diasEntre(hoje,venc)<0){ status='Aguardando valor'; cls='vencida'; valorMostrar='a definir'; }
-      else { status='Aguardando valor'; cls='pendente'; valorMostrar='a definir'; }
-      const acao = pg
-        ? `<button class="btn-mini" data-vr="${v.id}" data-acao="desmarcar">Desfazer</button>`
-        : `<button class="btn-mini pagar" data-vr="${v.id}" data-acao="pagar">Lançar valor</button>`;
+      const pagaVr = pg && pg.pago!==false;
+      let status,cls,valorMostrar,acao;
+      if(pg && pagaVr){ status='Paga'; cls='pago'; valorMostrar=brl(pg.valor!=null?pg.valor:0);
+        acao=`<button class="btn-mini" data-vr="${v.id}" data-acao="desfazer">Desfazer</button>`;
+      } else if(pg){ status='A pagar'; cls='pendente'; valorMostrar=brl(pg.valor!=null?pg.valor:0);
+        acao=`<button class="btn-mini pagar" data-vr="${v.id}" data-acao="pagar">Marcar paga</button>`;
+      } else { status='Aguardando valor'; cls=(diasEntre(hoje,venc)<0?'vencida':'pendente'); valorMostrar='a definir';
+        acao=`<button class="btn-mini" data-vr="${v.id}" data-acao="lancar">Lançar valor</button>`;
+      }
       const hist=Object.entries(v.pagamentos).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6)
         .map(([ref,p])=>`<tr><td>${nomeMes(ref)}</td><td style="text-align:right" class="num">${brl(p&&p.valor!=null?p.valor:0)}</td></tr>`).join('');
       const histBloco = hist ? `<div style="margin-top:8px"><div class="prog" style="margin-bottom:4px">📜 Últimos valores lançados:</div><table><tbody>${hist}</tbody></table></div>` : '';
@@ -1039,13 +1053,16 @@
     wrap.querySelectorAll('[data-acao]').forEach(b=>{
       b.onclick=()=>{
         const v=dados.variaveis.find(x=>x.id===Number(b.dataset.vr)); if(!v) return;
-        if(b.dataset.acao==='pagar'){
+        const act=b.dataset.acao;
+        if(act==='lancar'){
           const entrada=prompt(`Qual o valor de "${v.descricao}" neste mês (${nomeMes(mesAtual)})? (R$)`);
           if(entrada===null) return;
-          let val=parseFloat(String(entrada).replace('.','').replace(',','.'));
-          if(isNaN(val)||val<=0) return;
-          v.pagamentos[mesAtual]={ data:hojeISO(), valor:Math.round(val*100)/100 };
-        } else { delete v.pagamentos[mesAtual]; }
+          let val=parseFloat(String(entrada).replace('.','').replace(',','.')); if(isNaN(val)||val<=0) return;
+          v.pagamentos[mesAtual]={ data:hojeISO(), valor:Math.round(val*100)/100, pago:false };
+        } else if(act==='pagar'){
+          if(v.pagamentos[mesAtual] && v.pagamentos[mesAtual].valor!=null){ v.pagamentos[mesAtual].pago=true; }
+          else { const entrada=prompt(`Qual o valor pago de "${v.descricao}" (${nomeMes(mesAtual)})? (R$)`); if(entrada===null) return; let val=parseFloat(String(entrada).replace('.','').replace(',','.')); if(isNaN(val)||val<=0) return; v.pagamentos[mesAtual]={ data:hojeISO(), valor:Math.round(val*100)/100, pago:true }; }
+        } else { if(v.pagamentos[mesAtual]) v.pagamentos[mesAtual].pago=false; }
         salvar(); atualizarTudo();
       };
     });
@@ -1242,7 +1259,7 @@
     dados.lancamentos.forEach(l=>{ if(mesDe(l.data)===mes){ if(l.tipo==='receita') rec+=l.valor; else { desp+=l.valor; porCat[l.categoria]=(porCat[l.categoria]||0)+l.valor; } } });
     dados.contas.forEach(c=>c.parcelas.forEach(p=>{ if(p.pago){ const m=maxMes(mesDe(p.vencimento),mesDe(p.pagoEm||p.vencimento)); if(m===mes){ desp+=p.valor; porCat[c.categoria]=(porCat[c.categoria]||0)+p.valor; } } }));
     dados.fixas.forEach(f=>Object.entries(f.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes){ const v=(pg&&pg.valor!=null)?pg.valor:f.valor; desp+=v; porCat[f.categoria]=(porCat[f.categoria]||0)+v; } }));
-    dados.variaveis.forEach(v=>Object.entries(v.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes){ const val=(pg&&pg.valor!=null)?pg.valor:0; if(val>0){ desp+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } } }));
+    dados.variaveis.forEach(v=>Object.entries(v.pagamentos||{}).forEach(([ref,pg])=>{ const m=maxMes(ref,(pg&&pg.data)?mesDe(pg.data):ref); if(m===mes && pg && pg.pago!==false){ const val=(pg.valor!=null)?pg.valor:0; if(val>0){ desp+=val; porCat[v.categoria]=(porCat[v.categoria]||0)+val; } } }));
     (dados.cartoes||[]).forEach(ct=>(ct.movimentos||[]).forEach(mo=>{ if(mo.tipo==='uso' && mesDe(mo.data)===mes){ desp+=mo.valor; const c=mo.categoria||'Cartão'; porCat[c]=(porCat[c]||0)+mo.valor; } }));
     return {rec, desp, porCat};
   }
