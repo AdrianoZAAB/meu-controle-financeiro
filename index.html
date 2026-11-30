@@ -444,7 +444,7 @@
 </style>
 </head>
 <body>
-<div id="verFixo">v34</div>
+<div id="verFixo">v35</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -468,7 +468,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v34</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v35</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -846,7 +846,7 @@
   // ===== Estado =====
   const CHAVE = 'controle_financeiro_v3';
   let dados = { lancamentos: [], contas: [], fixas: [] };
-  let modo = 'local'; let sb = null; let userId = null; let timerSync = null;
+  let modo = 'local'; let sb = null; let userId = null; let timerSync = null; let pendenteSalvar = false;   // true = há alteração que ainda não chegou na nuvem
 
   function normalizar(){
     if(!dados || typeof dados!=='object') dados={};
@@ -879,12 +879,19 @@
   function badge(estado,texto){ const b=document.getElementById('syncBadge'); b.className='badge '+estado; b.textContent=texto; }
   function salvar(){
     localStorage.setItem(CHAVE, JSON.stringify(dados));
-    if(modo==='nuvem'){ badge('sync','sincronizando…'); clearTimeout(timerSync); timerSync=setTimeout(salvarNaNuvem,600); }
+    if(modo==='nuvem'){ pendenteSalvar=true; badge('sync','sincronizando…'); clearTimeout(timerSync); timerSync=setTimeout(salvarNaNuvem,600); }
   }
   async function salvarNaNuvem(){
     if(!sb||!userId) return;
-    const { error } = await sb.from('financas').upsert({ user_id:userId, conteudo:dados, atualizado_em:new Date().toISOString() });
-    if(error){ badge('erro','erro ao salvar'); console.error(error); } else { badge('ok','salvo ✓'); }
+    clearTimeout(timerSync);
+    const enviado=JSON.stringify(dados);
+    let error=null;
+    try{ ({ error } = await sb.from('financas').upsert({ user_id:userId, conteudo:JSON.parse(enviado), atualizado_em:new Date().toISOString() })); }
+    catch(e){ error=e; }
+    if(error){ badge('erro','erro ao salvar'); console.error(error); return; }
+    // só considera salvo se nada mudou enquanto enviava
+    if(JSON.stringify(dados)===enviado) pendenteSalvar=false;
+    badge(pendenteSalvar?'sync':'ok', pendenteSalvar?'sincronizando…':'salvo ✓');
   }
   function temConteudo(d){
     if(!d||typeof d!=='object') return false;
@@ -898,6 +905,8 @@
       console.error(error); badge('erro','sem conexão — não salvei');
       return;
     }
+    // se neste meio-tempo surgiu alteração ainda não salva, NÃO troca pelos dados da nuvem (senão a alteração se perde)
+    if(pendenteSalvar){ return; }
     if(data && data.conteudo && temConteudo(data.conteudo)){
       dados=data.conteudo; normalizar();
     } else if(data && data.conteudo){
@@ -2342,10 +2351,14 @@
 
   // ===== Recarrega ao voltar pro app (pega lançamentos do Telegram) =====
   document.addEventListener('visibilitychange', async ()=>{
-    if(document.visibilityState==='visible' && modo==='nuvem' && userId){
+    if(modo!=='nuvem' || !userId) return;
+    // tem alteração ainda não enviada? envia já (ao sair da tela e ao voltar), em vez de buscar a versão antiga
+    if(pendenteSalvar){ await salvarNaNuvem(); return; }
+    if(document.visibilityState==='visible'){
       await carregarDaNuvem(); atualizarTudo();
     }
   });
+  window.addEventListener('pagehide', ()=>{ if(modo==='nuvem' && userId && pendenteSalvar) salvarNaNuvem(); });
 
   // ===== Início =====
   (function iniciar(){
