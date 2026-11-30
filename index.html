@@ -432,11 +432,15 @@
   details.pp-item>summary::after{content:"▾";color:var(--ink-3);}
   .pp-nome{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:7px 0 1px;border-top:1px solid var(--line-soft);margin-top:7px;}
   @media(max-width:1100px){.hd-inner{padding-right:60px;}}
+  .chip2.pul{background:var(--surface-2);color:var(--ink-3);}
+  .linha2.pulada{opacity:.72;}
+  .linha2.pulada .l-nome{color:var(--ink-3);}
+  .tag.pulada{background:var(--surface-2);color:var(--ink-3);} .tag.pulada::before{background:var(--ink-3);}
   @media print{.fab,#verFixo,.mesnav{display:none!important;}}
 </style>
 </head>
 <body>
-<div id="verFixo">v32</div>
+<div id="verFixo">v33</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -460,7 +464,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v32</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v33</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -1108,6 +1112,9 @@
   }
 
   // ===== Previsão dos próximos meses =====
+  // "Não vou pagar este mês": a conta (fixa/variável) fica de fora daquele mês, sem virar atrasada
+  function pulou(o,m){ return !!(o && o.pulos && o.pulos[m]); }
+  function marcarPulo(o,m,sim){ if(!o) return; if(sim){ o.pulos=o.pulos||{}; o.pulos[m]=true; } else if(o.pulos){ delete o.pulos[m]; } }
   function mediaVariavel(v){
     const vals=Object.values(v.pagamentos||{}).map(pg=>(pg&&pg.valor!=null)?pg.valor:0).filter(x=>x>0);
     if(!vals.length) return {media:0, temHist:false};
@@ -1124,8 +1131,8 @@
     for(let i=0;i<N;i++){
       let fix=0, varr=0, parc=0, nParc=0, semHist=0, nVar=0;
       const itens=[];
-      dados.fixas.forEach(f=>{ if((f.desde||'0000-00')<=m){ fix+=f.valor; itens.push({ic:iconePara({categoria:f.categoria,nome:f.descricao,kind:'fixa'}),nome:f.descricao,tag:'Fixa',val:f.valor,aprox:false,dia:f.dia}); } });
-      dados.variaveis.forEach(v=>{ if((v.desde||'0000-00')<=m){ const mm=mediaVariavel(v); nVar++; if(mm.temHist){ varr+=mm.media; itens.push({ic:iconePara({categoria:v.categoria,nome:v.descricao,kind:'variavel'}),nome:v.descricao,tag:'Variável',val:mm.media,aprox:true,dia:v.dia}); } else { semHist++; itens.push({ic:iconePara({categoria:v.categoria,nome:v.descricao,kind:'variavel'}),nome:v.descricao,tag:'Variável',val:null,aprox:true,dia:v.dia}); } } });
+      dados.fixas.forEach(f=>{ if((f.desde||'0000-00')<=m && !pulou(f,m)){ fix+=f.valor; itens.push({ic:iconePara({categoria:f.categoria,nome:f.descricao,kind:'fixa'}),nome:f.descricao,tag:'Fixa',val:f.valor,aprox:false,dia:f.dia}); } });
+      dados.variaveis.forEach(v=>{ if((v.desde||'0000-00')<=m && !pulou(v,m)){ const mm=mediaVariavel(v); nVar++; if(mm.temHist){ varr+=mm.media; itens.push({ic:iconePara({categoria:v.categoria,nome:v.descricao,kind:'variavel'}),nome:v.descricao,tag:'Variável',val:mm.media,aprox:true,dia:v.dia}); } else { semHist++; itens.push({ic:iconePara({categoria:v.categoria,nome:v.descricao,kind:'variavel'}),nome:v.descricao,tag:'Variável',val:null,aprox:true,dia:v.dia}); } } });
       dados.contas.forEach(c=>c.parcelas.forEach(p=>{ if(!p.pago && mesDe(p.vencimento)===m){ parc+=p.valor; nParc++; const tot=c.parcelas.length; itens.push({ic:'💳',nome:c.descricao+(tot>1?` (${p.n}/${tot})`:''),tag:'Parcela',val:p.valor,aprox:false,venc:p.vencimento}); } }));
       const total=fix+varr+parc;
       const brk=[];
@@ -1203,7 +1210,7 @@
     const hojeM=mesDe(hojeISO());
     M = M || mesV();
     const ehAtual=(M===hojeM), passado=(M<hojeM);
-    const atrasadas=[], aPagar=[], pagas=[];
+    const atrasadas=[], aPagar=[], pagas=[], puladas=[];
     const naoPaga=(item)=>{ if(passado){ item.ref=M; atrasadas.push(item); } else aPagar.push(item); };
     dados.contas.forEach(c=>{
       const atrasadasDaCompra=[];
@@ -1235,9 +1242,12 @@
       });
       if(ehAtual){
         let m=f.desde||M; let guarda=0;
-        while(m<M && guarda<600){ if(!f.pagamentos[m]) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m,categoria:f.categoria}); m=proxMes(m); guarda++; }
+        while(m<M && guarda<600){ if(!f.pagamentos[m] && !pulou(f,m)) atrasadas.push({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,m),ref:m,fId:f.id,mesRef:m,categoria:f.categoria}); m=proxMes(m); guarda++; }
       }
-      if(!f.pagamentos[M] && (f.desde||hojeM)<=M) naoPaga({kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,M),fId:f.id,mesRef:M,categoria:f.categoria});
+      if(!f.pagamentos[M] && (f.desde||hojeM)<=M){
+        const it={kind:'fixa',nome:f.descricao,valor:f.valor,venc:vencFixaNoMes(f.dia,M),fId:f.id,mesRef:M,categoria:f.categoria};
+        if(pulou(f,M)) puladas.push(it); else naoPaga(it);
+      }
     });
     dados.variaveis.forEach(v=>{
       Object.entries(v.pagamentos).forEach(([ref,pg])=>{
@@ -1247,6 +1257,8 @@
           const pmV=(pg&&pg.data)?mesDe(pg.data):ref;
           if(ref===M) pagas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref});
           else if(pmV===M && ref<M) pagas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,ref:ref,anterior:true,incluida:(pg&&pg.incluirMes)!==false});
+        } else if(pulou(v,ref)){
+          if(ref===M) puladas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,categoria:v.categoria});
         } else {
           if(ref===M) naoPaga({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),vId:v.id,mesRef:ref,categoria:v.categoria});
           else if(ehAtual && ref<M) atrasadas.push({kind:'variavel',nome:v.descricao,valor:val,venc:vencFixaNoMes(v.dia,ref),ref:ref,vId:v.id,mesRef:ref,categoria:v.categoria});
@@ -1254,23 +1266,24 @@
       });
       if(ehAtual){
         let m=v.desde||M; let guarda=0;
-        while(m<M && guarda<600){ if(!v.pagamentos[m]) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m,categoria:v.categoria}); m=proxMes(m); guarda++; }
+        while(m<M && guarda<600){ if(!v.pagamentos[m] && !pulou(v,m)) atrasadas.push({kind:'variavel',nome:v.descricao,valor:0,semValor:true,venc:vencFixaNoMes(v.dia,m),ref:m,vId:v.id,mesRef:m,categoria:v.categoria}); m=proxMes(m); guarda++; }
       }
       if(!v.pagamentos[M] && (v.desde||hojeM)<=M){
         const base={kind:'variavel',nome:v.descricao,venc:vencFixaNoMes(v.dia,M),vId:v.id,mesRef:M,categoria:v.categoria};
-        if(passado) atrasadas.push({...base,valor:0,semValor:true,ref:M});
+        if(pulou(v,M)) puladas.push({...base,valor:0,semValor:true});
+        else if(passado) atrasadas.push({...base,valor:0,semValor:true,ref:M});
         else { const mm=mediaVariavel(v); aPagar.push(mm.temHist ? {...base,valor:mm.media,estimado:true} : {...base,valor:0,semValor:true}); }
       }
     });
     atrasadas.sort((a,b)=>a.venc.localeCompare(b.venc));
     aPagar.sort((a,b)=>a.venc.localeCompare(b.venc));
     pagas.sort((a,b)=>(a.anterior?1:0)-(b.anterior?1:0) || a.venc.localeCompare(b.venc));
-    return {atrasadas,aPagar,pagas};
+    return {atrasadas,aPagar,pagas,puladas};
   }
   const sitEstado={};   // grupos abertos/fechados (lembra entre atualizações)
   function renderSituacao(){
     const M=mesV(), hojeM=mesDe(hojeISO()), ehAtual=(M===hojeM), futuro=(M>hojeM);
-    const {atrasadas,aPagar,pagas}=coletarSituacao(M);
+    const {atrasadas,aPagar,pagas,puladas}=coletarSituacao(M);
     const foraDoMes=(x)=> x.anterior && x.incluida===false;   // desligada = não conta neste mês
     const soma=(a)=>a.reduce((s,x)=>s+(foraDoMes(x)?0:x.valor),0);
     document.getElementById('s-pago').textContent=brl(soma(pagas));
@@ -1321,12 +1334,16 @@
 
     const hoje=hojeISO();
     const wrap=document.getElementById('listaSituacao'), vazio=document.getElementById('situacaoVazio');
-    const total=atrasadas.length+aPagar.length+pagas.length;
+    const total=atrasadas.length+aPagar.length+pagas.length+puladas.length;
     vazio.style.display=total?'none':'block';
     const dataAttrs=(x)=>`data-tk="${x.kind}" data-c="${x.cId||''}" data-pn="${x.pn||''}" data-f="${x.fId||''}" data-v="${x.vId||''}" data-mes="${x.mesRef||''}"`;
     const linha=(x,grupo)=>{
       const dias=diasEntre(hoje,x.venc);
       const paga = grupo==='pagas';
+      if(grupo==='puladas'){
+        const vt = x.semValor||!x.valor ? '' : `<span class="l-val" style="text-decoration:line-through;color:var(--ink-3)">${brl(x.valor)}</span>`;
+        return `<div class="linha2 feita pulada"><div class="l-ic">${iconePara(x)}</div><div class="l-meio"><div class="l-nome">${x.nome} <span class="chip2 pul">⏸️ Não vou pagar</span></div><div class="l-det">Fica de fora de ${nomeMes(x.mesRef)} · não entra na conta</div></div><div class="l-dir">${vt}<button class="l-cta ghost" data-act="despular" data-pk="${x.kind}" data-f="${x.fId||''}" data-v="${x.vId||''}" data-mes="${x.mesRef}">Voltar a cobrar</button></div></div>`;
+      }
       let chip;
       if(grupo==='atrasadas') chip=`<span class="chip2 venc">⚠ Vencida</span>`;
       else if(grupo==='aPagar') chip=(dias<0?`<span class="chip2 venc">⚠ Vencida</span>`:`<span class="chip2 pend">● Pendente</span>`);
@@ -1347,7 +1364,8 @@
         if(x.kind==='parcela') btn=`<button class="l-cta" data-act="pagar" data-pk="parcela" data-c="${x.cId}" data-pn="${x.pn}">Pagar</button>`;
         else if(x.kind==='variavel') btn=(x.semValor?`<button class="l-cta ghost" data-act="lancar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Lançar valor</button>`:(x.estimado?`<button class="l-cta ghost" data-act="lancar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}" data-est="${x.valor}">Confirmar</button>`:`<button class="l-cta" data-act="pagar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Pagar</button>`));
         else btn=`<button class="l-cta" data-act="pagar" data-pk="fixa" data-f="${x.fId}" data-mes="${x.mesRef}">Pagar</button>`;
-        dir=`${valorTxt}${btn}`;
+        const pular = (x.kind==='parcela') ? '' : `<button class="l-more" data-rowmenu="1" title="Mais opções">⋯</button><div class="row-menu"><button data-act="pular" data-pk="${x.kind}" data-f="${x.fId||''}" data-v="${x.vId||''}" data-mes="${x.mesRef}"><span>⏸️</span> Não vou pagar ${nomeMes(x.mesRef)}</button></div>`;
+        dir=`${valorTxt}${btn}${pular}`;
       } else {
         const pk = x.kind;
         const desfazer = x.kind==='parcela'
@@ -1374,13 +1392,13 @@
         + `<div class="linha2 prox" data-grptog="${k}" style="cursor:pointer"><div class="l-ic">💳</div><div class="l-meio"><div class="l-nome">${parc.length} parcelas</div><div class="l-det">toque pra ver e pagar cada uma</div></div><div class="l-dir"><span class="l-val v">${brl(tot)}</span><span class="grp-seta">${ab?'▾':'▸'}</span></div></div>`
         + `<div id="sit-${k}" style="${ab?'':'display:none;'}padding-left:12px">${parc.map(x=>linha(x,grupo)).join('')}</div>`;
     };
-    const bloco=(key,titulo,corCls,arr,grupo,padrao)=>{
+    const bloco=(key,titulo,corCls,arr,grupo,padrao,totTxt)=>{
       if(!arr.length) return '';
       const ab=aberto(key,padrao);
       return `<div class="sit-grp">
         <button class="grp-cab" data-grptog="${key}">
           <span class="grp-tit ${corCls}">${titulo} <span class="grp-cont">${arr.length}</span></span>
-          <span class="grp-meta"><span class="grp-tot num">${brl(somaG(arr))}</span><span class="grp-seta">${ab?'▾':'▸'}</span></span>
+          <span class="grp-meta"><span class="grp-tot num">${totTxt!=null?totTxt:brl(somaG(arr))}</span><span class="grp-seta">${ab?'▾':'▸'}</span></span>
         </button>
         <div class="grp-body" id="sit-${key}"${ab?'':' style="display:none"'}>${corpo(key,arr,grupo)}</div>
       </div>`;
@@ -1403,6 +1421,8 @@
       html+=bloco('pasPagas','✅ Pagas no mês','verde',pagasMes,'pagas',false);
       html+=bloco('pasAnt','🕓 Atrasadas pagas neste mês','cinza',pagasAntIncl,'pagas',false);
     }
+    const econ=puladas.reduce((t,x)=>t+(x.valor||0),0);
+    html+=bloco('pul','⏸️ Não vou pagar '+(ehAtual?'este mês':'em '+nomeMes(M)),'cinza',puladas,'puladas',false, econ>0?('− '+brl(econ)):'');
     wrap.innerHTML=html;
     wrap.querySelectorAll('[data-grptog]').forEach(b=>{ b.onclick=()=>{
       const body=document.getElementById('sit-'+b.dataset.grptog); if(!body) return;
@@ -1414,6 +1434,13 @@
     wrap.querySelectorAll('[data-act]').forEach(b=>{
       b.onclick=()=>{
         const act=b.dataset.act, pk=b.dataset.pk;
+        if(act==='pular'||act==='despular'){
+          const alvo = pk==='variavel' ? dados.variaveis.find(x=>x.id===Number(b.dataset.v)) : dados.fixas.find(x=>x.id===Number(b.dataset.f));
+          if(!alvo) return;
+          marcarPulo(alvo,b.dataset.mes,act==='pular');
+          if(act==='pular') sitEstado['pul']=true;   // abre o grupo pra você ver onde foi parar
+          salvar(); atualizarTudo(); return;
+        }
         if(pk==='parcela'){
           const c=dados.contas.find(x=>x.id===Number(b.dataset.c)); if(!c) return;
           const p=c.parcelas.find(x=>x.n===Number(b.dataset.pn)); if(!p) return;
@@ -1540,12 +1567,15 @@
       const venc=vencFixaNoMes(f.dia,mesAtual);
       const pg=f.pagamentos[mesAtual];
       let status,cls,valorMostrar=f.valor;
+      const pul=!pg && pulou(f,mesAtual);
       if(pg){ status='Paga'; cls='pago'; valorMostrar=(pg.valor!=null?pg.valor:f.valor); }
+      else if(pul){ status='Não vou pagar'; cls='pulada'; }
       else if(diasEntre(hoje,venc)<0){ status='Vencida'; cls='vencida'; }
       else { status='Pendente'; cls='pendente'; }
       const acao = pg
         ? `<button class="btn-mini" data-fx="${f.id}" data-acao="desmarcar">Desfazer</button>`
-        : `<button class="btn-mini pagar" data-fx="${f.id}" data-acao="pagar">Marcar paga</button>`;
+        : (pul ? `<button class="btn-mini" data-fx="${f.id}" data-acao="despular">Voltar a cobrar</button>`
+               : `<button class="btn-mini pagar" data-fx="${f.id}" data-acao="pagar">Marcar paga</button> <button class="btn-mini" data-fx="${f.id}" data-acao="pular" title="Este mês não vou pagar essa conta">⏸️ Não vou pagar</button>`);
       return `<div class="conta-box"><div class="conta-cab">
         <strong>${f.descricao}</strong>
         <span class="prog">${f.categoria} · vence dia ${f.dia} · ${brl(valorMostrar)}</span>
@@ -1566,8 +1596,10 @@
           if(entrada===null) return;
           let v=numBR(entrada);
           if(isNaN(v)||v<=0) v=f.valor;
-          f.pagamentos[mesAtual]={ data:hojeISO(), valor:v };
-        } else { delete f.pagamentos[mesAtual]; }
+          f.pagamentos[mesAtual]={ data:hojeISO(), valor:v }; marcarPulo(f,mesAtual,false);
+        } else if(b.dataset.acao==='pular'){ marcarPulo(f,mesAtual,true); }
+        else if(b.dataset.acao==='despular'){ marcarPulo(f,mesAtual,false); }
+        else { delete f.pagamentos[mesAtual]; }
         salvar(); atualizarTudo();
       };
     });
@@ -1598,8 +1630,11 @@
       } else { status='Aguardando valor'; cls=(diasEntre(hoje,venc)<0?'vencida':'pendente'); valorMostrar='a definir';
         acao=`<button class="btn-mini" data-vr="${v.id}" data-acao="lancar">Lançar valor</button>`;
       }
+      const pulV = !pagaVr && pulou(v,mesAtual);
+      if(pulV){ status='Não vou pagar'; cls='pulada'; acao=`<button class="btn-mini" data-vr="${v.id}" data-acao="despular">Voltar a cobrar</button>`; }
+      else if(!pagaVr){ acao += ` <button class="btn-mini" data-vr="${v.id}" data-acao="pular" title="Este mês não vou pagar essa conta">⏸️ Não vou pagar</button>`; }
       // se já tem valor lançado neste mês, permite corrigir o valor ou remover o lançamento
-      if(pg){ acao += ` <button class="btn-mini" data-vr="${v.id}" data-acao="editarval" title="Corrigir valor lançado">✎ valor</button> <button class="btn-mini" data-vr="${v.id}" data-acao="remover" title="Remover lançamento deste mês">🗑</button>`; }
+      if(pg && !pulV){ acao += ` <button class="btn-mini" data-vr="${v.id}" data-acao="editarval" title="Corrigir valor lançado">✎ valor</button> <button class="btn-mini" data-vr="${v.id}" data-acao="remover" title="Remover lançamento deste mês">🗑</button>`; }
       const hist=Object.entries(v.pagamentos).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6)
         .map(([ref,p])=>`<tr><td>${nomeMes(ref)}</td><td style="text-align:right" class="num">${brl(p&&p.valor!=null?p.valor:0)}</td></tr>`).join('');
       const histBloco = hist ? `<div style="margin-top:8px"><div class="prog" style="margin-bottom:4px">📜 Últimos valores lançados:</div><table><tbody>${hist}</tbody></table></div>` : '';
@@ -1621,6 +1656,8 @@
       b.onclick=()=>{
         const v=dados.variaveis.find(x=>x.id===Number(b.dataset.vr)); if(!v) return;
         const act=b.dataset.acao;
+        if(act==='pular'){ marcarPulo(v,mesAtual,true); salvar(); atualizarTudo(); return; }
+        if(act==='despular'){ marcarPulo(v,mesAtual,false); salvar(); atualizarTudo(); return; }
         if(act==='lancar'){
           const entrada=prompt(`Qual o valor de "${v.descricao}" neste mês (${nomeMes(mesAtual)})? (R$)`);
           if(entrada===null) return;
