@@ -399,9 +399,12 @@
   .evo-m{font-size:.66rem;color:var(--ink-3);font-weight:700;text-transform:capitalize;}
   .evo-det{margin-top:12px;font-size:.8rem;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;display:none;}
   .evo-det.show{display:block;}
+  /* Selo de versão fixo (pra saber se publicou) */
+  #verFixo{position:fixed;top:7px;right:9px;z-index:60;background:var(--accent);color:#fff;font-family:"Nunito",sans-serif;font-weight:800;font-size:.7rem;padding:3px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(15,168,119,.45);letter-spacing:.3px;pointer-events:none;opacity:.92;}
 </style>
 </head>
 <body>
+<div id="verFixo">v30</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -425,7 +428,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v29</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v30</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
