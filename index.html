@@ -341,7 +341,7 @@
   .l-more:hover{color:var(--ink);}
   .l-tog{border:1px solid var(--line);background:var(--surface-2);color:var(--ink-3);font-weight:800;font-size:.68rem;padding:5px 9px;border-radius:999px;cursor:pointer;white-space:nowrap;font-family:"DM Sans",sans-serif;}
   .l-tog.on{background:var(--pos-bg);border-color:var(--pos-bd);color:#0B8F65;}
-  .row-menu{display:none;position:absolute;right:10px;top:calc(100% - 3px);z-index:16;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:172px;}
+  .row-menu{display:none;position:absolute;right:10px;top:calc(100% - 3px);z-index:45;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:172px;}
   .row-menu.show{display:block;}
   .row-menu button{display:flex;align-items:center;gap:9px;width:100%;background:none;border:none;text-align:left;padding:9px 10px;border-radius:9px;font-size:.85rem;font-weight:600;color:var(--ink);cursor:pointer;font-family:"DM Sans",sans-serif;}
   .row-menu button:hover{background:var(--surface-2);}
@@ -409,7 +409,7 @@
   .mesnav-c b{font-family:"Nunito",sans-serif;font-weight:800;font-size:1.1rem;}
   #mesHojeBtn{border:none;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:.7rem;padding:3px 10px;border-radius:999px;cursor:pointer;}
   .hero-dica{font-size:.76rem;background:rgba(255,255,255,.16);border-radius:10px;padding:7px 10px;margin-top:10px;position:relative;}
-  .fab{position:fixed;left:auto;top:auto;right:max(14px,calc(50% - 226px));bottom:78px;transform:none;width:54px;height:54px;z-index:41;border-width:4px;font-size:1.7rem;}
+  .fab{position:fixed;left:auto;top:auto;right:max(14px,calc(50% - 550px));bottom:78px;transform:none;width:54px;height:54px;z-index:41;border-width:4px;font-size:1.7rem;}
   .fab:active{transform:scale(.93);}
   .tabbtn{font-size:.6rem;}
   .mais-links{display:flex;flex-wrap:wrap;gap:8px;}
@@ -444,7 +444,7 @@
 </style>
 </head>
 <body>
-<div id="verFixo">v35</div>
+<div id="verFixo">v36</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -468,7 +468,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v35</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v36</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -1379,7 +1379,12 @@
         if(x.kind==='parcela') btn=`<button class="l-cta" data-act="pagar" data-pk="parcela" data-c="${x.cId}" data-pn="${x.pn}">Pagar</button>`;
         else if(x.kind==='variavel') btn=(x.semValor?`<button class="l-cta ghost" data-act="lancar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Lançar valor</button>`:(x.estimado?`<button class="l-cta ghost" data-act="lancar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}" data-est="${x.valor}">Confirmar</button>`:`<button class="l-cta" data-act="pagar" data-pk="variavel" data-v="${x.vId}" data-mes="${x.mesRef}">Pagar</button>`));
         else btn=`<button class="l-cta" data-act="pagar" data-pk="fixa" data-f="${x.fId}" data-mes="${x.mesRef}">Pagar</button>`;
-        const pular = (x.kind==='parcela') ? '' : `<button class="l-more" data-rowmenu="1" title="Mais opções">⋯</button><div class="row-menu"><button data-act="pular" data-pk="${x.kind}" data-f="${x.fId||''}" data-v="${x.vId||''}" data-mes="${x.mesRef}"><span>⏸️</span> Não vou pagar ${nomeMes(x.mesRef)}</button></div>`;
+        let itens='';
+        if(x.kind==='parcela') itens+=`<button data-edrow="parcela" data-c="${x.cId}" data-pn="${x.pn}"><span>✎</span> Corrigir valor / vencimento</button>`;
+        else if(x.kind==='fixa') itens+=`<button data-edrow="fixa" data-f="${x.fId}"><span>✎</span> Corrigir valor da conta</button>`;
+        else if(!x.semValor && !x.estimado) itens+=`<button data-edrow="variavel" data-v="${x.vId}" data-mes="${x.mesRef}"><span>✎</span> Corrigir valor lançado</button><button data-edrow="variavel-del" data-v="${x.vId}" data-mes="${x.mesRef}"><span>🗑</span> Apagar valor lançado</button>`;
+        if(x.kind!=='parcela') itens+=`<button data-act="pular" data-pk="${x.kind}" data-f="${x.fId||''}" data-v="${x.vId||''}" data-mes="${x.mesRef}"><span>⏸️</span> Não vou pagar ${nomeMes(x.mesRef)}</button>`;
+        const pular = itens ? `<button class="l-more" data-rowmenu="1" title="Mais opções">⋯</button><div class="row-menu">${itens}</div>` : '';
         dir=`${valorTxt}${btn}${pular}`;
       } else {
         const pk = x.kind;
@@ -1493,6 +1498,14 @@
       salvar(); atualizarTudo();
     };});
     wrap.querySelectorAll('[data-editpg]').forEach(b=>{ b.onclick=()=>abrirEditarPagamento(b.dataset); });
+    wrap.querySelectorAll('[data-edrow]').forEach(b=>{ b.onclick=()=>{
+      const t=b.dataset.edrow;
+      wrap.querySelectorAll('.row-menu').forEach(m=>m.classList.remove('show'));
+      if(t==='parcela'){ const c=dados.contas.find(x=>x.id===Number(b.dataset.c)); if(!c) return; const p=c.parcelas.find(x=>x.n===Number(b.dataset.pn)); if(p) abrirEd('parcela',p); return; }
+      if(t==='fixa'){ const f=dados.fixas.find(x=>x.id===Number(b.dataset.f)); if(f) abrirEd('fixa',f); return; }
+      const v=dados.variaveis.find(x=>x.id===Number(b.dataset.v)); if(!v) return;
+      if(corrigirLancVariavel(v,b.dataset.mes,t==='variavel-del')){ salvar(); atualizarTudo(); }
+    };});
     wrap.querySelectorAll('[data-rowmenu]').forEach(b=>{ b.onclick=(e)=>{
       e.stopPropagation();
       const menu=b.nextElementSibling; const jaAberto=menu.classList.contains('show');
@@ -1588,7 +1601,7 @@
       else if(diasEntre(hoje,venc)<0){ status='Vencida'; cls='vencida'; }
       else { status='Pendente'; cls='pendente'; }
       const acao = pg
-        ? `<button class="btn-mini" data-fx="${f.id}" data-acao="desmarcar">Desfazer</button>`
+        ? `<button class="btn-mini" data-fx="${f.id}" data-acao="desmarcar">Desfazer</button> <button class="btn-mini" data-fx-edpg="${f.id}" title="Corrigir o valor ou a data que você pagou">✎ valor</button>`
         : (pul ? `<button class="btn-mini" data-fx="${f.id}" data-acao="despular">Voltar a cobrar</button>`
                : `<button class="btn-mini pagar" data-fx="${f.id}" data-acao="pagar">Marcar paga</button> <button class="btn-mini" data-fx="${f.id}" data-acao="pular" title="Este mês não vou pagar essa conta">⏸️ Não vou pagar</button>`);
       return `<div class="conta-box"><div class="conta-cab">
@@ -1618,6 +1631,7 @@
         salvar(); atualizarTudo();
       };
     });
+    wrap.querySelectorAll('[data-fx-edpg]').forEach(b=>{ b.onclick=()=>abrirEditarPagamento({tk:'fixa',f:b.dataset.fxEdpg,mes:mesAtual}); });
     wrap.querySelectorAll('[data-fx-del]').forEach(b=>{
       b.onclick=()=>{ dados.fixas=dados.fixas.filter(f=>f.id!==Number(b.dataset.fxDel)); salvar(); atualizarTudo(); };
     });
@@ -1626,6 +1640,18 @@
     });
   }
 
+  // Corrige (ou apaga) o valor lançado de uma conta variável em um mês. Devolve true se mudou algo.
+  function corrigirLancVariavel(v,mes,apagar){
+    const pg=v.pagamentos[mes]; if(!pg) return false;
+    if(apagar){
+      if(!confirm(`Apagar o valor lançado de "${v.descricao}" em ${nomeMes(mes)}? A conta continua cadastrada; só o valor desse mês some.`)) return false;
+      delete v.pagamentos[mes]; return true;
+    }
+    const entrada=prompt(`Corrigir o valor de "${v.descricao}" (${nomeMes(mes)}) para (R$):`, pg.valor!=null?fmtNum(pg.valor):'');
+    if(entrada===null) return false;
+    const val=numBR(entrada); if(isNaN(val)||val<=0) return false;
+    pg.valor=Math.round(val*100)/100; return true;
+  }
   // ===== Contas variáveis =====
   function renderVariaveis(){
     const mesAtual=mesDe(hojeISO());
@@ -1651,8 +1677,8 @@
       // se já tem valor lançado neste mês, permite corrigir o valor ou remover o lançamento
       if(pg && !pulV){ acao += ` <button class="btn-mini" data-vr="${v.id}" data-acao="editarval" title="Corrigir valor lançado">✎ valor</button> <button class="btn-mini" data-vr="${v.id}" data-acao="remover" title="Remover lançamento deste mês">🗑</button>`; }
       const hist=Object.entries(v.pagamentos).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,6)
-        .map(([ref,p])=>`<tr><td>${nomeMes(ref)}</td><td style="text-align:right" class="num">${brl(p&&p.valor!=null?p.valor:0)}</td></tr>`).join('');
-      const histBloco = hist ? `<div style="margin-top:8px"><div class="prog" style="margin-bottom:4px">📜 Últimos valores lançados:</div><table><tbody>${hist}</tbody></table></div>` : '';
+        .map(([ref,p])=>`<tr><td>${nomeMes(ref)}${p&&p.pago===false?' <span class="prog">· a pagar</span>':''}</td><td style="text-align:right" class="num">${brl(p&&p.valor!=null?p.valor:0)}</td><td style="text-align:right;white-space:nowrap;width:1%"><button class="ed-btn" data-vh="${v.id}_${ref}" data-vhact="ed" title="Corrigir este valor">✎</button><button class="excluir" data-vh="${v.id}_${ref}" data-vhact="del" title="Apagar este valor">✕</button></td></tr>`).join('');
+      const histBloco = hist ? `<div style="margin-top:8px"><div class="prog" style="margin-bottom:4px">📜 Últimos valores lançados <span style="font-weight:500">(✎ corrige, ✕ apaga)</span>:</div><table><tbody>${hist}</tbody></table></div>` : '';
       return `<div class="conta-box"><div class="conta-cab">
         <strong>${v.descricao}</strong>
         <span class="prog">${v.categoria} · vence dia ${v.dia}</span>
@@ -1694,6 +1720,10 @@
         salvar(); atualizarTudo();
       };
     });
+    wrap.querySelectorAll('[data-vh]').forEach(b=>{ b.onclick=()=>{
+      const k=b.dataset.vh, i=k.indexOf('_'); const v=dados.variaveis.find(x=>x.id===Number(k.slice(0,i))); if(!v) return;
+      if(corrigirLancVariavel(v,k.slice(i+1),b.dataset.vhact==='del')){ salvar(); atualizarTudo(); }
+    };});
     wrap.querySelectorAll('[data-vr-del]').forEach(b=>{
       b.onclick=()=>{ if(!confirm('Excluir esta conta variável? O histórico de valores dela também será apagado.')) return; dados.variaveis=dados.variaveis.filter(v=>v.id!==Number(b.dataset.vrDel)); salvar(); atualizarTudo(); };
     });
