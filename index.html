@@ -404,7 +404,7 @@
 </style>
 </head>
 <body>
-<div id="verFixo">v30</div>
+<div id="verFixo">v31</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -428,7 +428,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v30</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v31</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -488,6 +488,13 @@
     </div>
 
     <details class="painel det" open>
+      <summary><span>🔮 Próximos meses <span class="prog" style="font-weight:500;">(o que vem por aí)</span></span></summary>
+      <div id="previsaoMeses"></div>
+      <div class="vazio" id="previsaoVazio">Cadastre contas fixas, variáveis ou parceladas pra ver a estimativa dos próximos meses.</div>
+      <div class="ex-obs" style="border-radius:12px;margin-top:6px;">💡 Toque num mês pra ver as contas. Calculo: <strong>fixas</strong> pelo valor cadastrado, <strong>variáveis</strong> pela média do que você já pagou (~), e <strong>parcelas</strong> pelas que vencem no mês. Não inclui dia a dia nem receitas futuras.</div>
+    </details>
+
+    <details class="painel det" open>
       <summary><span>💰 O que ainda devo <span class="prog" style="font-weight:500;">(por categoria · toque pra ver as contas)</span></span></summary>
       <div id="devoCategoria"></div>
       <div class="vazio" id="devoVazio">Nada a pagar por enquanto. 🎉</div>
@@ -500,12 +507,6 @@
       <button class="btn-mini" id="btnAddOrcamento" style="margin-top:10px">+ definir limite</button>
     </details>
 
-    <details class="painel det">
-      <summary><span>🔮 Próximos meses <span class="prog" style="font-weight:500;">(estimativa)</span></span></summary>
-      <div id="previsaoMeses"></div>
-      <div class="vazio" id="previsaoVazio">Cadastre contas fixas, variáveis ou parceladas pra ver a estimativa dos próximos meses.</div>
-      <div class="ex-obs" style="border-radius:12px;margin-top:6px;">💡 Como calculo: <strong>fixas</strong> pelo valor cadastrado, <strong>variáveis</strong> pela média do que você já pagou (~), e <strong>parcelas</strong> pelas que vencem no mês. Não inclui gastos do dia a dia nem receitas futuras.</div>
-    </details>
 
     <details class="painel det">
       <summary><span>📈 Evolução <span class="prog" style="font-weight:500;">(gasto dos últimos meses)</span></span></summary>
