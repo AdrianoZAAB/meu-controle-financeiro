@@ -1,0 +1,32 @@
+# Despertador do Controle Financeiro:
+# faz uma consulta mínima ao Supabase todo dia para o projeto gratuito não pausar por inatividade.
+# Não lê nem altera dados (a consulta anônima devolve lista vazia) e usa só a chave pública do app.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: '17 9 * * *'   # todo dia, 09:17 UTC (06:17 em Brasília)
+  workflow_dispatch:        # permite rodar na mão pelo botão "Run workflow"
+
+permissions: {}
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Consulta rápida ao servidor
+        run: |
+          URL="https://oeugpsczvmvtoxsyhifs.supabase.co/rest/v1/financas?select=user_id&limit=1"
+          CHAVE="sb_publishable_-tx9DuSsZbr7ZMDnSH5Y-A_ledu4PGJ"
+          for tentativa in 1 2 3; do
+            codigo=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 -H "apikey: $CHAVE" "$URL" || true)
+            echo "Tentativa $tentativa: resposta $codigo"
+            if [ "$codigo" = "200" ]; then
+              echo "Servidor acordado."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "O servidor não respondeu. Pode estar pausado: religar no painel do Supabase."
+          exit 1
