@@ -432,6 +432,10 @@
   details.pp-item>summary::after{content:"▾";color:var(--ink-3);}
   .pp-nome{display:flex;justify-content:space-between;gap:10px;font-size:.82rem;padding:7px 0 1px;border-top:1px solid var(--line-soft);margin-top:7px;}
   @media(max-width:1100px){.hd-inner{padding-right:60px;}}
+  .ct-preview{margin-top:10px;padding:10px 13px;border-radius:12px;background:var(--pos-bg);color:var(--ink);font-size:.86rem;}
+  .ed-sep{margin:6px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-weight:800;font-size:.86rem;color:var(--ink);} .ed-sep span{font-weight:600;color:var(--ink-3);}
+  .ed-duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .ed-hint{font-size:.74rem;color:var(--ink-3);line-height:1.4;margin:-4px 0 12px;}
   .chip2.pul{background:var(--surface-2);color:var(--ink-3);}
   .linha2.pulada{opacity:.72;}
   .linha2.pulada .l-nome{color:var(--ink-3);}
@@ -440,7 +444,7 @@
 </style>
 </head>
 <body>
-<div id="verFixo">v33</div>
+<div id="verFixo">v34</div>
 
 <div class="overlay" id="loginOverlay" style="display:none">
   <div class="login-box">
@@ -464,7 +468,7 @@
   <div class="hd-inner">
     <div class="hd-brand">
       <div class="hd-logo">💰</div>
-      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v33</span></div></div>
+      <div><div class="hd-title">Controle Financeiro</div><div class="hd-sub">Suas finanças em um só lugar · <span id="versaoApp">v34</span></div></div>
     </div>
     <div class="userbar" id="userbar" style="display:none">
       <span id="userEmail"></span>
@@ -596,13 +600,15 @@
       <h2>📅 Nova compra parcelada</h2>
       <form id="formConta" class="form-conta">
         <div class="campo"><label>Descrição (ex: Geladeira)</label><input id="ct-descricao" placeholder="Descrição" required /></div>
-        <div class="campo"><label>Valor da parcela (R$)</label><input id="ct-valor" type="number" step="0.01" min="0.01" placeholder="0,00" required /></div>
+        <div class="campo"><label>Valor (R$)</label><input id="ct-valor" type="number" step="0.01" min="0.01" placeholder="0,00" required /></div>
+        <div class="campo"><label>Esse valor é…</label><select id="ct-modo"><option value="parcela">de cada parcela</option><option value="total">o total da compra</option></select></div>
         <div class="campo"><label>Categoria (digite a sua ou escolha)</label><input id="ct-categoria" placeholder="Ex: Cartão" list="cats" /></div>
         <div class="campo"><label>1º vencimento</label><input id="ct-vencimento" type="date" required /></div>
         <div class="campo"><label>Nº de parcelas</label><input id="ct-parcelas" type="number" min="1" step="1" value="1" /></div>
         <button type="submit" class="add">Adicionar</button>
       </form>
-      <div class="dica">Informe o valor de <strong>cada parcela</strong>. O total é calculado automaticamente (valor × nº de parcelas), com vencimento mês a mês. Conta única = 1 parcela.</div>
+      <div class="ct-preview" id="ct-preview" style="display:none"></div>
+      <div class="dica">Diga se o valor é de <strong>cada parcela</strong> ou o <strong>total da compra</strong> — o app faz a conta e mostra acima antes de você adicionar. Vencimento mês a mês. Conta única = 1 parcela.</div>
     </div>
     <div class="painel">
       <h2>Suas compras parceladas</h2>
@@ -1731,7 +1737,7 @@
       }
       const toggle = colapsa ? `<button class="btn-mini" data-toggle-parc="${c.id}" data-n="${total}" style="margin-top:2px">Ver todas as ${total} parcelas ▾</button>` : '';
       const tableStyle = colapsa ? ' style="display:none;margin-top:8px"' : '';
-      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar">✎</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${destaque}${toggle}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
+      return `<div class="conta-box"><div class="conta-cab"><strong>${c.descricao}</strong><span class="prog">${c.categoria} · ${pagas}/${total} paga(s) · total ${brl(totalValor)}</span><span style="white-space:nowrap"><button class="ed-btn" data-ed-conta="${c.id}" title="Editar nome, categoria e valor">✎ editar</button><button class="excluir" data-conta-del="${c.id}" title="Excluir">✕</button></span></div>${destaque}${toggle}<table id="parc-tab-${c.id}"${tableStyle}><tbody>${linhas}</tbody></table></div>`;
     };
     const ativas=dados.contas.filter(c=>c.parcelas.some(p=>!p.pago));
     const quitadas=dados.contas.filter(c=>c.parcelas.every(p=>p.pago));
@@ -1780,18 +1786,34 @@
     caixinha:[{k:'nome',label:'Nome do objetivo',type:'text'},{k:'meta',label:'Meta em R$ (0 = sem meta)',type:'number'},{k:'alvo',label:'Data alvo (opcional)',type:'date'}],
     cartao:[{k:'nome',label:'Nome do cartão',type:'text'},{k:'limite',label:'Limite total (R$)',type:'number'}]
   };
-  let edObj=null, edSpec=null;
+  let edObj=null, edSpec=null, edTipo=null, edValOrigem=null;
   function abrirEd(tipo,obj){
-    edObj=obj; edSpec=EDSPECS[tipo];
+    edObj=obj; edSpec=EDSPECS[tipo]; edTipo=tipo; edValOrigem=null;
     document.getElementById('edCampos').innerHTML=edSpec.map(f=>{
       const val=obj[f.k]!=null?obj[f.k]:'';
       if(f.type==='select') return `<div class="ed-field"><label>${f.label}</label><select id="ed-f-${f.k}">${f.opts.map(o=>`<option value="${o}"${o===val?' selected':''}>${o}</option>`).join('')}</select></div>`;
       const list=f.list?` list="${f.list}"`:''; const step=f.type==='number'?' step="0.01"':'';
       return `<div class="ed-field"><label>${f.label}</label><input id="ed-f-${f.k}" type="${f.type}"${list}${step} value="${String(val).replace(/"/g,'&quot;')}" /></div>`;
     }).join('');
+    if(tipo==='conta' && obj.parcelas && obj.parcelas.length){
+      const n=obj.parcelas.length, tot=Math.round(obj.parcelas.reduce((t,p)=>t+p.valor,0)*100)/100;
+      const ref=(obj.parcelas[n-1]||obj.parcelas[0]).valor;
+      const iguais=obj.parcelas.every(p=>Math.abs(p.valor-ref)<0.011);
+      const pagas=obj.parcelas.filter(p=>p.pago).length;
+      document.getElementById('edCampos').insertAdjacentHTML('beforeend',
+        `<div class="ed-sep">Valor da compra <span>(${n} parcela${n>1?'s':''})</span></div>
+         <div class="ed-duo">
+           <div class="ed-field"><label>Valor de cada parcela (R$)</label><input id="ed-x-parc" type="number" step="0.01" min="0" value="${ref}" /></div>
+           <div class="ed-field"><label>Total da compra (R$)</label><input id="ed-x-total" type="number" step="0.01" min="0" value="${tot}" /></div>
+         </div>
+         <div class="ed-hint" id="ed-x-hint">Mude um dos dois e o outro se ajusta sozinho. ${iguais?'':'As parcelas hoje têm valores diferentes entre si; se você mudar aqui, todas ficam iguais. '}${pagas?`Vale para as ${n} parcelas, inclusive a${pagas>1?'s':''} ${pagas} já paga${pagas>1?'s':''}.`:''}</div>`);
+      const ip=document.getElementById('ed-x-parc'), it=document.getElementById('ed-x-total');
+      ip.oninput=()=>{ edValOrigem='parc'; const v=parseFloat(ip.value); if(v>0) it.value=(Math.round(v*n*100)/100).toFixed(2); };
+      it.oninput=()=>{ edValOrigem='total'; const v=parseFloat(it.value); if(v>0) ip.value=dividirTotal(v,n)[n-1].toFixed(2); };
+    }
     document.getElementById('edOverlay').style.display='flex';
   }
-  function fecharEd(){ document.getElementById('edOverlay').style.display='none'; edObj=null; edSpec=null; }
+  function fecharEd(){ document.getElementById('edOverlay').style.display='none'; edObj=null; edSpec=null; edTipo=null; edValOrigem=null; }
   document.getElementById('edCancelar').onclick=fecharEd;
   document.getElementById('edOverlay').onclick=(e)=>{ if(e.target.id==='edOverlay') fecharEd(); };
   document.getElementById('edSalvar').onclick=()=>{
@@ -1803,6 +1825,11 @@
       else if(f.k==='descricao'||f.k==='nome'){ v=String(v).trim(); if(!v) continue; }
       if(f.k==='categoria') addCategoria(v);
       edObj[f.k]=v;
+    }
+    if(edTipo==='conta' && edValOrigem && edObj.parcelas){
+      const n=edObj.parcelas.length;
+      if(edValOrigem==='total'){ const t=parseFloat(document.getElementById('ed-x-total').value); if(t>0){ const vals=dividirTotal(Math.round(t*100)/100,n); edObj.parcelas.forEach((p,i)=>{ p.valor=vals[i]; }); } }
+      else { const v=parseFloat(document.getElementById('ed-x-parc').value); if(v>0){ const vv=Math.round(v*100)/100; edObj.parcelas.forEach(p=>{ p.valor=vv; }); } }
     }
     salvar(); fecharEd(); atualizarTudo();
   };
@@ -2225,16 +2252,30 @@
   };
   document.getElementById('formConta').onsubmit=(e)=>{
     e.preventDefault();
-    const valorParcela=Math.round(parseFloat(document.getElementById('ct-valor').value)*100)/100;
+    const valorDig=Math.round(parseFloat(document.getElementById('ct-valor').value)*100)/100;
     const nParc=Math.max(1,parseInt(document.getElementById('ct-parcelas').value||'1',10));
     const venc1=document.getElementById('ct-vencimento').value;
-    if(!(valorParcela>0)||!venc1) return;
+    if(!(valorDig>0)||!venc1) return;
+    const vals = document.getElementById('ct-modo').value==='total' ? dividirTotal(valorDig,nParc) : Array(nParc).fill(valorDig);
     const parcelas=[];
-    for(let i=1;i<=nParc;i++){ parcelas.push({ n:i, valor:valorParcela, vencimento:addMeses(venc1,i-1), pago:false, pagoEm:null }); }
+    for(let i=1;i<=nParc;i++){ parcelas.push({ n:i, valor:vals[i-1], vencimento:addMeses(venc1,i-1), pago:false, pagoEm:null }); }
     addCategoria(document.getElementById('ct-categoria').value.trim());
     dados.contas.push({ id:Date.now(), descricao:document.getElementById('ct-descricao').value.trim(), categoria:document.getElementById('ct-categoria').value.trim()||'Cartão', parcelas });
-    salvar(); e.target.reset(); document.getElementById('ct-parcelas').value='1'; atualizarTudo();
+    salvar(); e.target.reset(); document.getElementById('ct-parcelas').value='1'; previaCompra(); atualizarTudo();
   };
+  // divide um total em n parcelas sem perder centavos (a sobra de centavos vai na 1ª)
+  function dividirTotal(total,n){ const c=Math.round(total*100), b=Math.floor(c/n), r=c-b*n; return Array.from({length:n},(_,i)=>(b+(i===0?r:0))/100); }
+  function previaCompra(){
+    const el=document.getElementById('ct-preview'); if(!el) return;
+    const v=parseFloat(document.getElementById('ct-valor').value), n=Math.max(1,parseInt(document.getElementById('ct-parcelas').value||'1',10));
+    if(!(v>0)){ el.style.display='none'; return; }
+    const total=document.getElementById('ct-modo').value==='total';
+    const parc= total ? dividirTotal(v,n)[n-1] : v;
+    const tot = total ? v : Math.round(v*n*100)/100;
+    el.style.display='block';
+    el.innerHTML = n>1 ? `Vai ficar: <b>${n}x de ${brl(parc)}</b> · total da compra <b>${brl(tot)}</b>` : `Vai ficar: <b>1 pagamento de ${brl(tot)}</b>`;
+  }
+  ['ct-valor','ct-parcelas','ct-modo'].forEach(id=>{ const e=document.getElementById(id); if(e){ e.addEventListener('input',previaCompra); e.addEventListener('change',previaCompra); } });
   document.getElementById('mesPrev').onclick=()=>mudarMes(-1);
   document.getElementById('mesNext').onclick=()=>mudarMes(1);
   document.getElementById('mesHojeBtn').onclick=()=>{ mesVisto=null; atualizarTudo(); };
